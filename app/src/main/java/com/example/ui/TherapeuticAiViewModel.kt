@@ -1,9 +1,11 @@
 package com.example.ui
 
+import android.app.Application
 import android.util.Log
 import androidx.compose.ui.graphics.Color
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ai.ensureFirebaseInitialized
 import com.example.model.AiResponseSource
 import com.example.model.ChatMessage
 import com.example.model.MessageSender
@@ -14,6 +16,7 @@ import com.example.model.TherapeuticAiAssistant
 import com.example.model.TherapyPhaseStep
 import com.example.model.TreatmentProtocol
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.QuotaExceededException
@@ -67,7 +70,7 @@ data class TherapeuticAiUiState(
   val usedMantras: Set<String> = emptySet(),
 )
 
-class TherapeuticAiViewModel : ViewModel() {
+class TherapeuticAiViewModel(application: Application) : AndroidViewModel(application) {
 
   private val phaseSchema = Schema.obj(
     properties = mapOf(
@@ -131,8 +134,19 @@ class TherapeuticAiViewModel : ViewModel() {
     )
   }
 
-  private fun createModel(modelName: String, level: ThinkingLevel): GenerativeModel =
-    Firebase.ai.generativeModel(
+  private fun requireFirebaseApp(): FirebaseApp =
+    ensureFirebaseInitialized(getApplication())
+      ?: throw IllegalStateException(
+        "Firebase no está inicializado en esta compilación del APK (faltan google_app_id / app/google-services.json). " +
+          "Recompila desde AI Studio o confirma que app/google-services.json esté incluido en tu compilación."
+      )
+
+  private fun createModel(
+    firebaseApp: FirebaseApp,
+    modelName: String,
+    level: ThinkingLevel,
+  ): GenerativeModel =
+    Firebase.ai(app = firebaseApp).generativeModel(
       modelName = modelName,
       systemInstruction = sharedSystemInstruction,
       generationConfig = generationConfig {
@@ -145,14 +159,23 @@ class TherapeuticAiViewModel : ViewModel() {
       },
     )
 
-  private val primaryModel by lazy {
+  private fun getPrimaryModel(): GenerativeModel {
+    val app = requireFirebaseApp()
     // gemini-4-hydrogen rejects ThinkingLevel.MINIMAL with HTTP 400; LOW minimizes latency safely.
-    createModel(modelName = "gemini-4-hydrogen", level = ThinkingLevel.LOW)
+    return primaryModelCache ?: createModel(app, "gemini-4-hydrogen", ThinkingLevel.LOW).also {
+      primaryModelCache = it
+    }
   }
 
-  private val fallbackModel by lazy {
-    createModel(modelName = "gemini-3.5-flash-lite", level = ThinkingLevel.MINIMAL)
+  private fun getFallbackModel(): GenerativeModel {
+    val app = requireFirebaseApp()
+    return fallbackModelCache ?: createModel(app, "gemini-3.5-flash-lite", ThinkingLevel.MINIMAL).also {
+      fallbackModelCache = it
+    }
   }
+
+  private var primaryModelCache: GenerativeModel? = null
+  private var fallbackModelCache: GenerativeModel? = null
 
   private val _uiState = MutableStateFlow(TherapeuticAiUiState())
   val uiState: StateFlow<TherapeuticAiUiState> = _uiState.asStateFlow()
@@ -340,8 +363,9 @@ class TherapeuticAiViewModel : ViewModel() {
   private suspend fun <T> runWithFallback(
     block: suspend (GenerativeModel) -> T,
   ): T {
+    val primary = getPrimaryModel()
     try {
-      return withTimeout(PRIMARY_TIMEOUT_MS) { block(primaryModel) }
+      return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
     } catch (e: TimeoutCancellationException) {
       currentCoroutineContext().ensureActive()
       Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
@@ -353,7 +377,8 @@ class TherapeuticAiViewModel : ViewModel() {
       }
       Log.w(TAG, "Primary model hit transient error; falling back", e)
     }
-    return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallbackModel) }
+    val fallback = getFallbackModel()
+    return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
   }
 
   private fun parseGeminiResponse(query: String, rawJson: String): ChatMessage {
