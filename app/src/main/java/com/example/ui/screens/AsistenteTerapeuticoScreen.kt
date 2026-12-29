@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -560,20 +561,20 @@ fun ChatBubble(
                 modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("btn_load_ai_treatment"),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MoonGold),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
               ) {
+                Text(
+                  text = "Siguiente · Configurar tratamiento",
+                  fontSize = 12.5.sp,
+                  fontWeight = FontWeight.Black,
+                  color = NightIndigoBg,
+                )
+                Spacer(modifier = Modifier.width(6.dp))
                 Icon(
-                  imageVector = Icons.Rounded.PlayArrow,
+                  imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                   contentDescription = null,
                   tint = NightIndigoBg,
                   modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                  text = "Cargar Tratamiento y Grabar Mantra",
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Bold,
-                  color = NightIndigoBg,
                 )
               }
               OutlinedButton(

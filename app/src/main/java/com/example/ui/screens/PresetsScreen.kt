@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -373,13 +374,13 @@ private fun SavedTreatmentCard(
       }
       Button(
         onClick = onRepeat,
-        modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().height(44.dp),
+        modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().height(48.dp),
         shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = HealingGreenDarkEnd),
+        colors = ButtonDefaults.buttonColors(containerColor = MoonGold, contentColor = NightIndigoBg),
       ) {
-        Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Text("Siguiente", color = NightIndigoBg, fontWeight = FontWeight.Black, fontSize = 13.5.sp)
         Spacer(modifier = Modifier.width(6.dp))
-        Text("Repetir tratamiento", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+        Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = NightIndigoBg, modifier = Modifier.size(18.dp))
       }
     }
   }
@@ -529,24 +530,24 @@ private fun TreatmentProtocolCard(
             shape = RoundedCornerShape(12.dp),
             colors =
               ButtonDefaults.buttonColors(
-                containerColor = HealingGreenDarkEnd,
-                contentColor = Color.White,
+                containerColor = MoonGold,
+                contentColor = NightIndigoBg,
               ),
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
           ) {
-            Icon(
-              imageVector = Icons.Rounded.PlayArrow,
-              contentDescription = null,
-              tint = Color.White,
-              modifier = Modifier.size(18.dp),
+            Text(
+              text = "Siguiente",
+              color = NightIndigoBg,
+              fontSize = 13.sp,
+              fontWeight = FontWeight.Black,
+              maxLines = 1,
             )
             Spacer(modifier = Modifier.width(4.dp))
-            Text(
-              text = "Ir al tratamiento",
-              color = Color.White,
-              fontSize = 13.sp,
-              fontWeight = FontWeight.ExtraBold,
-              maxLines = 1,
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+              contentDescription = null,
+              tint = NightIndigoBg,
+              modifier = Modifier.size(18.dp),
             )
           }
         }
@@ -712,9 +713,16 @@ private fun TreatmentDetailDialog(
       Button(
         onClick = onStartNow,
         modifier = Modifier.minimumInteractiveComponentSize().testTag("btn_modal_ir_tratamiento"),
-        colors = ButtonDefaults.buttonColors(containerColor = HealingGreenDarkEnd),
+        colors = ButtonDefaults.buttonColors(containerColor = MoonGold, contentColor = NightIndigoBg),
       ) {
-        Text("Ir al tratamiento", color = Color.White, fontWeight = FontWeight.Bold)
+        Text("Siguiente", color = NightIndigoBg, fontWeight = FontWeight.Black)
+        Spacer(modifier = Modifier.width(4.dp))
+        Icon(
+          imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+          contentDescription = null,
+          tint = NightIndigoBg,
+          modifier = Modifier.size(16.dp),
+        )
       }
     },
     dismissButton = {

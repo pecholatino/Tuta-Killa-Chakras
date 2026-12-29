@@ -1333,7 +1333,8 @@ fun TutaKillaApp(
         currentRoute == TutaKillaRoutes.MANTRA_HUB ||
         currentRoute == TutaKillaRoutes.MANTRA_STUDIO ||
         currentRoute == TutaKillaRoutes.CLIENT_REGISTRY ||
-        currentRoute == TutaKillaRoutes.PATIENT_PLAN_QR
+        currentRoute == TutaKillaRoutes.PATIENT_PLAN_QR ||
+        (currentRoute == TutaKillaRoutes.PROTOCOL_SESSION && !protocolSessionState.isRunning)
 
     val canNavigateBack =
       currentRoute != null &&

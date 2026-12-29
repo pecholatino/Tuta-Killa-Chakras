@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Lock
@@ -48,6 +49,7 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -61,6 +63,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -83,7 +86,13 @@ import com.example.model.SolfeggioCatalog
 import com.example.model.SoundMode
 import com.example.model.formatHz
 import com.example.ui.ProtocolActiveUiState
-import com.example.ui.components.TutaKillaCompactHeader
+import com.example.ui.components.ChakraTopBar
+import com.example.ui.components.TutaOptionPill
+import com.example.ui.components.TutaSectionCard
+import com.example.ui.components.TutaSummaryRow
+import com.example.ui.components.TutaWizardNavRow
+import com.example.ui.components.TutaWizardStepBar
+import com.example.ui.components.rememberSelectionFlash
 import com.example.ui.theme.AmberPhraseBorder
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
@@ -121,6 +130,7 @@ fun ProtocolSessionScreen(
   val config = state.config
   var showSaveDialog by remember { mutableStateOf(false) }
   var saveNameInput by remember { mutableStateOf("") }
+  var currentStep by remember(config?.protocolId) { mutableIntStateOf(0) }
 
   DisposableEffect(state.isRunning) {
     val window = (context as? Activity)?.window
@@ -132,7 +142,15 @@ fun ProtocolSessionScreen(
     }
   }
 
-  BackHandler { onStopAndBack() }
+  val handleWizardBack: () -> Unit = {
+    if (!state.isRunning && currentStep > 0) {
+      currentStep -= 1
+    } else {
+      onStopAndBack()
+    }
+  }
+
+  BackHandler(onBack = handleWizardBack)
 
   if (config == null) {
     Box(
@@ -145,7 +163,22 @@ fun ProtocolSessionScreen(
   }
 
   if (!state.isRunning) {
-    // Ready / Adjust view when entering from "Ir al tratamiento"
+    val flashProgress = rememberSelectionFlash("protocol_wizard_flash")
+    val wizardSteps = remember { listOf("1. Descripción y tiempo", "2. Resumen") }
+    val audioSpecLabel =
+      when (config.soundMode) {
+        SoundMode.PURE_TONE -> "${formatHz(config.carrierHz)} Hz · Puro"
+        SoundMode.BINAURAL -> "${formatHz(config.carrierHz)} Hz · Binaural ${formatHz(config.beatHz)} Hz"
+        SoundMode.EIGHT_D -> "${formatHz(config.carrierHz)} Hz · 8D ${config.orbitSpeed.label}"
+      }
+    val voiceStatusLabel =
+      when {
+        state.hasProtocolVoice && config.useRecordedVoice -> "Activada (grabada)"
+        state.hasProtocolVoice && !config.useRecordedVoice -> "Desactivada (guardada)"
+        config.useRecordedVoice -> "Activada (pendiente grabar)"
+        else -> "Sin voz grabada"
+      }
+
     Box(
       modifier = Modifier.fillMaxSize().background(NightIndigoBg),
       contentAlignment = Alignment.TopCenter,
@@ -155,382 +188,423 @@ fun ProtocolSessionScreen(
           Modifier
             .widthIn(max = 460.dp)
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .windowInsetsPadding(WindowInsets.safeDrawing),
       ) {
-        TutaKillaCompactHeader()
+        ChakraTopBar(
+          backLabel = if (currentStep == 0) "Atrás" else "Retornar",
+          backTestTag = "btn_protocol_top_back",
+          onBack = handleWizardBack,
+        )
 
-        Surface(
-          modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(18.dp),
-          color = DeepNightCard,
-          border = BorderStroke(1.5.dp, config.lightColor.copy(alpha = 0.7f)),
+        Column(
+          modifier =
+            Modifier
+              .fillMaxSize()
+              .verticalScroll(rememberScrollState())
+              .padding(horizontal = 14.dp, vertical = 6.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-          Column(
-            modifier = Modifier.padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp),
-          ) {
-            Text(text = config.emoji, fontSize = 32.sp)
-            Text(
-              text = config.title,
-              fontSize = 16.5.sp,
-              fontWeight = FontWeight.Black,
-              color = Color.White,
-              textAlign = TextAlign.Center,
-              lineHeight = 20.sp,
-            )
-            Text(
-              text = config.subtitle,
-              fontSize = 12.sp,
-              fontWeight = FontWeight.Bold,
-              color = MoonGold,
-              textAlign = TextAlign.Center,
-            )
+          TutaWizardStepBar(
+            steps = wizardSteps,
+            currentStep = currentStep,
+            flashProgress = flashProgress,
+            onStepClick = { step -> currentStep = step },
+          )
+
+          if (currentStep == 0) {
+            // STEP 0: Description + Duration + Voice + Audio preview -> Retornar | Seguir
             Surface(
-              shape = CircleShape,
-              color = NightIndigoBg,
-              border = BorderStroke(1.dp, config.lightColor.copy(alpha = 0.6f)),
+              modifier = Modifier.fillMaxWidth(),
+              shape = RoundedCornerShape(18.dp),
+              color = DeepNightCard,
+              border = BorderStroke(1.2.dp, config.lightColor.copy(alpha = 0.65f)),
             ) {
-              Text(
-                text = config.soundMode.badgeText,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = CreamText,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-              )
-            }
-            if (config.affirmationText.isNotBlank()) {
-              Surface(
-                modifier = Modifier.fillMaxWidth().testTag("protocol_mantra_card"),
-                shape = RoundedCornerShape(12.dp),
-                color = com.example.ui.theme.AmberPhraseBg,
-                border = BorderStroke(1.5.dp, AmberPhraseBorder),
+              Column(
+                modifier = Modifier.padding(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(7.dp),
               ) {
-                Column(
-                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                  horizontalAlignment = Alignment.CenterHorizontally,
-                  verticalArrangement = Arrangement.spacedBy(2.dp),
+                Text(text = config.emoji, fontSize = 34.sp)
+                Text(
+                  text = config.title,
+                  fontSize = 17.sp,
+                  fontWeight = FontWeight.Black,
+                  color = Color.White,
+                  textAlign = TextAlign.Center,
+                  lineHeight = 21.sp,
+                )
+                Text(
+                  text = config.subtitle,
+                  fontSize = 12.5.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = MoonGold,
+                  textAlign = TextAlign.Center,
+                )
+                Surface(
+                  shape = CircleShape,
+                  color = NightIndigoBg,
+                  border = BorderStroke(1.dp, config.lightColor.copy(alpha = 0.55f)),
                 ) {
                   Text(
-                    text = "🕉️ Mantra del tratamiento",
-                    fontSize = 10.5.sp,
+                    text = config.soundMode.badgeText,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF7A5620),
+                    color = CreamText,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                   )
-                  Text(
-                    text = "“${config.affirmationText}”",
-                    fontSize = 12.5.sp,
-                    fontStyle = FontStyle.Italic,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF1A1F3A),
-                    textAlign = TextAlign.Center,
-                    lineHeight = 16.sp,
+                }
+                if (config.affirmationText.isNotBlank()) {
+                  Surface(
+                    modifier = Modifier.fillMaxWidth().testTag("protocol_mantra_card"),
+                    shape = RoundedCornerShape(12.dp),
+                    color = com.example.ui.theme.AmberPhraseBg,
+                    border = BorderStroke(1.5.dp, AmberPhraseBorder),
+                  ) {
+                    Column(
+                      modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                      horizontalAlignment = Alignment.CenterHorizontally,
+                      verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                      Text(
+                        text = "🕉️ Mantra del tratamiento",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF7A5620),
+                      )
+                      Text(
+                        text = "“${config.affirmationText}”",
+                        fontSize = 13.sp,
+                        fontStyle = FontStyle.Italic,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF1A1F3A),
+                        textAlign = TextAlign.Center,
+                        lineHeight = 17.sp,
+                      )
+                    }
+                  }
+                }
+                if (config.guideNote.isNotBlank()) {
+                  Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = NightIndigoBg,
+                  ) {
+                    Text(
+                      text = "🧭 ${config.guideNote}",
+                      fontSize = 12.sp,
+                      lineHeight = 16.5.sp,
+                      color = MutedLavender,
+                      modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
+                  }
+                }
+              }
+            }
+
+            TutaSectionCard(title = "⏱ Duración de la sesión") {
+              FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                SolfeggioCatalog.durationOptionsMinutes.forEach { min ->
+                  TutaOptionPill(
+                    label = "$min min",
+                    selected = config.durationMinutes == min,
+                    flashProgress = flashProgress,
+                    testTag = "chip_protocol_dur_$min",
+                    onClick = { onDurationChange(min) },
                   )
                 }
               }
             }
-            if (config.guideNote.isNotBlank()) {
-              Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
-                color = NightIndigoBg,
-              ) {
-                Text(
-                  text = "🧭 ${config.guideNote}",
-                  fontSize = 11.sp,
-                  lineHeight = 14.5.sp,
-                  color = MutedLavender,
-                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                )
+
+            TutaSectionCard(title = "🎙 Acompañamiento con mi voz") {
+              if (canUseVoiceOption || state.hasProtocolVoice) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                  val isVoiceActive = config.useRecordedVoice
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                      text =
+                        if (state.hasProtocolVoice) "Reproducir mi voz grabada"
+                        else "Acompañar con mi voz de hoy",
+                      fontSize = 12.5.sp,
+                      fontWeight = FontWeight.Bold,
+                      color = if (isVoiceActive) Color.White else Color.White.copy(alpha = 0.48f),
+                    )
+                    Text(
+                      text =
+                        if (state.hasProtocolVoice) "Tu mantra grabado listo con fade suave"
+                        else "Fade suave + silencio limpio al reproducir",
+                      fontSize = 11.sp,
+                      color = if (isVoiceActive) MutedLavender else MutedLavender.copy(alpha = 0.48f),
+                    )
+                  }
+                  Switch(
+                    checked = config.useRecordedVoice,
+                    onCheckedChange = onVoiceToggle,
+                    colors =
+                      SwitchDefaults.colors(
+                        checkedThumbColor = NightIndigoBg,
+                        checkedTrackColor = MoonGold,
+                      ),
+                  )
+                }
               }
-            }
-          }
-        }
 
-        // Quick adjustments before starting
-        Surface(
-          modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(16.dp),
-          color = DeepNightCard,
-          border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.3f)),
-        ) {
-          Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            Text(
-              text = "Ajustar duración antes de iniciar:",
-              fontSize = 12.sp,
-              fontWeight = FontWeight.Bold,
-              color = MoonGold,
-            )
-            val infiniteTransition = rememberInfiniteTransition(label = "duration_tab_flash")
-            val flashAlpha by
-              infiniteTransition.animateFloat(
-                initialValue = 0.45f,
-                targetValue = 1f,
-                animationSpec =
-                  infiniteRepeatable(
-                    animation = tween(durationMillis = 550, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse,
-                  ),
-                label = "duration_flash_progress",
-              )
+              if (state.hasProtocolVoice) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  OutlinedButton(
+                    onClick = onOpenRecordVoice,
+                    modifier = Modifier.weight(1f).minimumInteractiveComponentSize().height(48.dp).testTag("btn_ready_regravar_voz"),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.5.dp, com.example.ui.theme.SuccessEmerald),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                  ) {
+                    Icon(imageVector = Icons.Rounded.Mic, contentDescription = null, tint = com.example.ui.theme.SuccessEmerald, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Regravar voz", color = Color(0xFFA7F3D0), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                  }
 
-            FlowRow(
-              horizontalArrangement = Arrangement.spacedBy(5.dp),
-              verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-              SolfeggioCatalog.durationOptionsMinutes.forEach { min ->
-                val active = config.durationMinutes == min
-                Surface(
+                  Button(
+                    onClick = onToggleVoicePreview,
+                    modifier = Modifier.weight(1f).minimumInteractiveComponentSize().height(48.dp).testTag("btn_ready_escuchar_voz"),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                      containerColor = if (state.isVoicePreviewing) RecordCoral else com.example.ui.theme.SuccessEmerald,
+                      contentColor = Color.White,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                  ) {
+                    Icon(imageVector = if (state.isVoicePreviewing) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(if (state.isVoicePreviewing) "Detener" else "Escuchar voz", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                  }
+                }
+              } else {
+                OutlinedButton(
+                  onClick = onOpenRecordVoice,
                   modifier =
                     Modifier
+                      .fillMaxWidth()
                       .minimumInteractiveComponentSize()
-                      .clip(CircleShape)
-                      .alpha(if (active) flashAlpha else 1f)
-                      .clickable { onDurationChange(min) },
-                  shape = CircleShape,
-                  color = if (active) MoonGold else NightIndigoBg,
-                  border = BorderStroke(1.dp, if (active) MoonGold else Color.White.copy(alpha = 0.2f)),
+                      .height(48.dp)
+                      .testTag("btn_ready_record_voice"),
+                  shape = RoundedCornerShape(12.dp),
+                  border = BorderStroke(1.5.dp, RecordCoral.copy(alpha = 0.85f)),
+                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 ) {
+                  Icon(
+                    imageVector = Icons.Rounded.Mic,
+                    contentDescription = null,
+                    tint = RecordCoral,
+                    modifier = Modifier.size(17.dp),
+                  )
+                  Spacer(modifier = Modifier.width(6.dp))
                   Text(
-                    text = "$min min",
-                    color = if (active) NightIndigoBg else CreamText,
-                    fontSize = 11.5.sp,
+                    text = "Grabar mi voz",
+                    color = Color(0xFFFFD5DC),
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                   )
                 }
               }
-            }
 
-            if (canUseVoiceOption || state.hasProtocolVoice) {
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-              ) {
-                val isVoiceActive = config.useRecordedVoice
-                Column(modifier = Modifier.weight(1f)) {
-                  Text(
-                    text =
-                      if (state.hasProtocolVoice) "🎙️ Reproducir mi voz grabada"
-                      else "🎙️ Acompañar con mi voz de hoy",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isVoiceActive) Color.White else Color.White.copy(alpha = 0.42f),
-                  )
-                  Text(
-                    text =
-                      if (state.hasProtocolVoice) "Tu mantra grabado listo con fade suave"
-                      else "Fade suave + silencio limpio al reproducir",
-                    fontSize = 10.5.sp,
-                    color = if (isVoiceActive) MutedLavender else MutedLavender.copy(alpha = 0.42f),
-                  )
-                }
-                Switch(
-                  checked = config.useRecordedVoice,
-                  onCheckedChange = onVoiceToggle,
-                  colors =
-                    SwitchDefaults.colors(
-                      checkedThumbColor = NightIndigoBg,
-                      checkedTrackColor = MoonGold,
-                    ),
-                )
-              }
-            }
-
-            if (state.hasProtocolVoice) {
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
                 OutlinedButton(
-                  onClick = onOpenRecordVoice,
-                  modifier = Modifier.weight(1f).minimumInteractiveComponentSize().height(42.dp).testTag("btn_ready_regravar_voz"),
+                  onClick = onPreviewToggle,
+                  modifier = Modifier.weight(1f).minimumInteractiveComponentSize().height(48.dp).testTag("btn_ready_preview"),
                   shape = RoundedCornerShape(12.dp),
-                  border = BorderStroke(1.5.dp, com.example.ui.theme.SuccessEmerald),
-                  contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                  border = BorderStroke(1.5.dp, if (state.previewing) RecordCoral else MoonGoldWarm),
+                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 ) {
-                  Icon(imageVector = Icons.Rounded.Mic, contentDescription = null, tint = com.example.ui.theme.SuccessEmerald, modifier = Modifier.size(16.dp))
-                  Spacer(modifier = Modifier.width(3.dp))
-                  Text("Regravar voz", color = Color(0xFFA7F3D0), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                  Icon(
+                    imageVector = if (state.previewing) Icons.Rounded.Stop else Icons.Rounded.GraphicEq,
+                    contentDescription = null,
+                    tint = if (state.previewing) RecordCoral else MoonGoldWarm,
+                    modifier = Modifier.size(17.dp),
+                  )
+                  Spacer(modifier = Modifier.width(5.dp))
+                  Text(
+                    text = if (state.previewing) "Detener vista" else "Probar sonido 4 seg",
+                    color = if (state.previewing) RecordCoral else MoonGoldWarm,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                  )
                 }
 
-                Button(
-                  onClick = onToggleVoicePreview,
-                  modifier = Modifier.weight(1f).minimumInteractiveComponentSize().height(42.dp).testTag("btn_ready_escuchar_voz"),
-                  shape = RoundedCornerShape(12.dp),
-                  colors = ButtonDefaults.buttonColors(
-                    containerColor = if (state.isVoicePreviewing) RecordCoral else com.example.ui.theme.SuccessEmerald,
-                    contentColor = Color.White,
-                  ),
-                  contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                ) {
-                  Icon(imageVector = if (state.isVoicePreviewing) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                  Spacer(modifier = Modifier.width(3.dp))
-                  Text(if (state.isVoicePreviewing) "Detener" else "Escuchar voz", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                if (onSaveTreatment != null) {
+                  OutlinedButton(
+                    onClick = {
+                      saveNameInput = config.title.take(30)
+                      showSaveDialog = true
+                    },
+                    modifier = Modifier.minimumInteractiveComponentSize().height(48.dp).testTag("btn_ready_save_treatment"),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.5.dp, MoonAmber.copy(alpha = 0.78f)),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.BookmarkAdd,
+                      contentDescription = "Guardar tratamiento",
+                      tint = MoonGold,
+                      modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                      text = "Guardar",
+                      color = MoonGold,
+                      fontSize = 12.sp,
+                      fontWeight = FontWeight.Bold,
+                      maxLines = 1,
+                    )
+                  }
                 }
               }
-            } else {
-              OutlinedButton(
-                onClick = onOpenRecordVoice,
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .minimumInteractiveComponentSize()
-                    .height(42.dp)
-                    .testTag("btn_ready_record_voice"),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.5.dp, RecordCoral.copy(alpha = 0.85f)),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.Mic,
-                  contentDescription = null,
-                  tint = RecordCoral,
-                  modifier = Modifier.size(17.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
+
+              if (!savedFeedbackMessage.isNullOrBlank()) {
+                Surface(
+                  modifier = Modifier.fillMaxWidth(),
+                  shape = RoundedCornerShape(10.dp),
+                  color = com.example.ui.theme.SuccessEmerald.copy(alpha = 0.18f),
+                  border = BorderStroke(1.dp, com.example.ui.theme.SuccessEmerald.copy(alpha = 0.65f)),
+                ) {
+                  Text(
+                    text = savedFeedbackMessage,
+                    color = Color(0xFFA7F3D0),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                  )
+                }
+              }
+            }
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            TutaWizardNavRow(
+              backLabel = "Retornar",
+              nextLabel = "Seguir",
+              backTestTag = "btn_protocol_retornar_step0",
+              nextTestTag = "btn_protocol_seguir_resumen",
+              onBack = onStopAndBack,
+              onNext = { currentStep = 1 },
+            )
+          } else {
+            // STEP 1: Summary of all settings + Start session + Send QR plan + Retornar
+            TutaSectionCard(title = "✨ Resumen de la sesión") {
+              TutaSummaryRow(label = "Tratamiento", value = "${config.emoji} ${config.title}", valueColor = MoonGold)
+              TutaSummaryRow(label = "Sonido", value = audioSpecLabel)
+              TutaSummaryRow(label = "Duración", value = "${config.durationMinutes} min", valueColor = Color(0xFF86EFAC))
+              TutaSummaryRow(label = "Color de luz", value = config.lightColorName, dotColor = config.lightColor)
+              TutaSummaryRow(
+                label = "Audífonos",
+                value = if (config.soundMode.requiresHeadphones) "Recomendados" else "Opcionales",
+              )
+              TutaSummaryRow(label = "Mi voz", value = voiceStatusLabel)
+              if (config.affirmationText.isNotBlank()) {
+                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
                 Text(
-                  text = "Grabar mi voz",
-                  color = Color(0xFFFFD5DC),
+                  text = "🕉️ “${config.affirmationText}”",
+                  color = CreamText,
                   fontSize = 12.5.sp,
-                  fontWeight = FontWeight.Bold,
+                  fontStyle = FontStyle.Italic,
+                  lineHeight = 17.sp,
                 )
               }
             }
-          }
-        }
 
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          OutlinedButton(
-            onClick = onPreviewToggle,
-            modifier = Modifier.weight(1f).minimumInteractiveComponentSize().height(42.dp).testTag("btn_ready_preview"),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.5.dp, if (state.previewing) RecordCoral else MoonGoldWarm),
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-          ) {
-            Icon(
-              imageVector = if (state.previewing) Icons.Rounded.Stop else Icons.Rounded.GraphicEq,
-              contentDescription = null,
-              tint = if (state.previewing) RecordCoral else MoonGoldWarm,
-              modifier = Modifier.size(17.dp),
-            )
-            Spacer(modifier = Modifier.width(5.dp))
-            Text(
-              text = if (state.previewing) "Detener vista" else "Probar sonido 4 seg",
-              color = if (state.previewing) RecordCoral else MoonGoldWarm,
-              fontSize = 12.sp,
-              fontWeight = FontWeight.Bold,
-              maxLines = 1,
-            )
-          }
-
-          if (onSaveTreatment != null) {
-            OutlinedButton(
-              onClick = {
-                saveNameInput = config.title.take(30)
-                showSaveDialog = true
-              },
-              modifier = Modifier.minimumInteractiveComponentSize().height(42.dp).testTag("btn_ready_save_treatment"),
-              shape = RoundedCornerShape(12.dp),
-              border = BorderStroke(1.5.dp, MoonAmber.copy(alpha = 0.78f)),
+            Button(
+              onClick = onStart,
+              modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().height(52.dp).testTag("btn_ready_start"),
+              shape = RoundedCornerShape(14.dp),
+              colors = ButtonDefaults.buttonColors(containerColor = HealingGreenDarkEnd),
               contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
             ) {
               Icon(
-                imageVector = Icons.Rounded.BookmarkAdd,
-                contentDescription = "Guardar tratamiento",
-                tint = MoonGold,
-                modifier = Modifier.size(17.dp),
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(22.dp),
               )
-              Spacer(modifier = Modifier.width(4.dp))
+              Spacer(modifier = Modifier.width(6.dp))
               Text(
-                text = "Guardar",
+                text = "Iniciar sesión (${config.durationMinutes} min)",
+                color = Color.White,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Black,
+              )
+            }
+
+            OutlinedButton(
+              onClick = onSendToPatient,
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .minimumInteractiveComponentSize()
+                  .height(48.dp)
+                  .testTag("btn_ready_enviar_paciente"),
+              shape = RoundedCornerShape(14.dp),
+              border = BorderStroke(1.dp, MoonAmber.copy(alpha = if (canSendToPatient) 0.7f else 0.45f)),
+            ) {
+              Icon(
+                imageVector = if (canSendToPatient) Icons.Rounded.QrCode2 else Icons.Rounded.Lock,
+                contentDescription = null,
+                tint = MoonGold,
+                modifier = Modifier.size(18.dp),
+              )
+              Spacer(modifier = Modifier.width(7.dp))
+              Text(
+                text =
+                  if (canSendToPatient) "Enviar plan diario a usuario (QR)"
+                  else "Enviar plan diario a usuario (QR) · PRO",
                 color = MoonGold,
-                fontSize = 12.sp,
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
               )
             }
+
+            OutlinedButton(
+              onClick = { currentStep = 0 },
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .minimumInteractiveComponentSize()
+                  .height(48.dp)
+                  .testTag("btn_protocol_retornar_resumen"),
+              shape = RoundedCornerShape(14.dp),
+              border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.6f)),
+            ) {
+              Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = null,
+                tint = MoonGoldWarm,
+                modifier = Modifier.size(16.dp),
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+              Text(
+                text = "Retornar a descripción y tiempo",
+                color = MoonGoldWarm,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+              )
+            }
           }
-        }
 
-        if (!savedFeedbackMessage.isNullOrBlank()) {
-          Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            color = com.example.ui.theme.SuccessEmerald.copy(alpha = 0.18f),
-            border = BorderStroke(1.dp, com.example.ui.theme.SuccessEmerald.copy(alpha = 0.65f)),
-          ) {
-            Text(
-              text = savedFeedbackMessage,
-              color = Color(0xFFA7F3D0),
-              fontSize = 11.5.sp,
-              fontWeight = FontWeight.SemiBold,
-              textAlign = TextAlign.Center,
-              modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            )
-          }
-        }
-
-        Button(
-          onClick = onStart,
-          modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().height(48.dp).testTag("btn_ready_start"),
-          shape = RoundedCornerShape(14.dp),
-          colors = ButtonDefaults.buttonColors(containerColor = HealingGreenDarkEnd),
-          contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-        ) {
-          Icon(
-            imageVector = Icons.Rounded.PlayArrow,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(20.dp),
-          )
-          Spacer(modifier = Modifier.width(6.dp))
-          Text(
-            text = "Iniciar tratamiento (${config.durationMinutes} min)",
-            color = Color.White,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Black,
-          )
-        }
-
-        OutlinedButton(
-          onClick = onSendToPatient,
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .minimumInteractiveComponentSize()
-              .height(48.dp)
-              .testTag("btn_ready_enviar_paciente"),
-          shape = RoundedCornerShape(14.dp),
-          border = BorderStroke(1.dp, MoonAmber.copy(alpha = if (canSendToPatient) 0.7f else 0.45f)),
-        ) {
-          Icon(
-            imageVector = if (canSendToPatient) Icons.Rounded.QrCode2 else Icons.Rounded.Lock,
-            contentDescription = null,
-            tint = MoonGold,
-            modifier = Modifier.size(18.dp),
-          )
-          Spacer(modifier = Modifier.width(7.dp))
-          Text(
-            text =
-              if (canSendToPatient) "Enviar plan diario a usuario (QR)"
-              else "Enviar plan diario a usuario (QR) · PRO",
-            color = MoonGold,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-          )
+          Spacer(modifier = Modifier.height(10.dp))
         }
       }
     }
