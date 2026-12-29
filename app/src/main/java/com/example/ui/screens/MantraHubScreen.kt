@@ -322,9 +322,7 @@ private fun MantraLibraryCard(
     modifier =
       Modifier
         .fillMaxWidth()
-        .minimumInteractiveComponentSize()
         .clip(RoundedCornerShape(18.dp))
-        .clickable(onClick = onContinue)
         .testTag("card_mantra_${mantra.id}"),
     shape = RoundedCornerShape(18.dp),
     color = DeepNightCard,
@@ -408,9 +406,9 @@ private fun MantraLibraryCard(
             verticalArrangement = Arrangement.spacedBy(4.dp),
           ) {
             Surface(
-              shape = CircleShape,
-              color = NightIndigoBg,
-              border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+              shape = RoundedCornerShape(8.dp),
+              color = NightIndigoBg.copy(alpha = 0.72f),
+              border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f)),
             ) {
               Text(
                 text = mantra.bijaOrTag,

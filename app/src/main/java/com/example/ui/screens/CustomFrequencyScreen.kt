@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -63,6 +64,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -88,7 +90,11 @@ import com.example.model.SolfeggioCatalog
 import com.example.model.SoundMode
 import com.example.model.formatHz
 import com.example.ui.CustomGeneratorState
-import com.example.ui.components.TutaKillaCompactHeader
+import com.example.ui.components.ChakraTopBar
+import com.example.ui.components.TutaSectionCard
+import com.example.ui.components.TutaSummaryRow
+import com.example.ui.components.TutaWizardNavRow
+import com.example.ui.components.TutaWizardStepBar
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
@@ -128,10 +134,15 @@ fun CustomFrequencyScreen(
   onSendToPatient: () -> Unit = {},
   onBack: () -> Unit,
 ) {
-  BackHandler { onBack() }
-
   var showSaveDialog by remember { mutableStateOf(false) }
   var favoriteNameInput by remember { mutableStateOf("") }
+  var currentStep by remember { mutableIntStateOf(0) }
+
+  val handleWizardBack: () -> Unit = {
+    if (currentStep > 0) currentStep -= 1 else onBack()
+  }
+
+  BackHandler(onBack = handleWizardBack)
 
   val infiniteTransition = rememberInfiniteTransition(label = "custom_active_flash")
   val flashProgress by
@@ -156,6 +167,24 @@ fun CustomFrequencyScreen(
     } else {
       state.carrierText.toDoubleOrNull()?.let { it !in 80.0..1200.0 } ?: state.carrierText.isNotBlank()
     }
+  val wizardSteps = remember { listOf("1. Configurar", "2. Resumen") }
+  val selectedLight =
+    remember(state.selectedLightKey) {
+      SolfeggioCatalog.customLightColors.firstOrNull { it.key == state.selectedLightKey }
+    }
+  val soundSummaryLabel =
+    when (state.soundMode) {
+      SoundMode.PURE_TONE -> "Tono Puro · ${formatHz(state.carrierHz)} Hz"
+      SoundMode.BINAURAL -> "Binaural ${formatHz(state.beatHz)} Hz (sobre ${formatHz(state.carrierHz)} Hz)"
+      SoundMode.EIGHT_D -> "8D 360° · Órbita ${state.orbitSpeed.label}"
+    }
+  val voiceSummaryLabel =
+    when {
+      state.hasVoice && state.useRecordedVoice -> "Activada (grabada)"
+      state.hasVoice && !state.useRecordedVoice -> "Desactivada (guardada)"
+      state.useRecordedVoice -> "Activada (pendiente grabar)"
+      else -> "Sin voz grabada"
+    }
 
   Box(
     modifier =
@@ -169,31 +198,49 @@ fun CustomFrequencyScreen(
         Modifier
           .widthIn(max = 520.dp)
           .fillMaxSize()
-          .windowInsetsPadding(WindowInsets.safeDrawing)
-          .verticalScroll(rememberScrollState())
-          .padding(horizontal = 16.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+          .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-      TutaKillaCompactHeader()
+      ChakraTopBar(
+        backLabel = if (currentStep == 0) "Atrás" else "Retornar",
+        backTestTag = "btn_custom_top_back",
+        onBack = handleWizardBack,
+      )
 
       Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier =
+          Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Text(
-          text = "Frecuencia Personalizada",
-          fontSize = 20.sp,
-          fontWeight = FontWeight.Black,
-          color = MoonGold,
-          textAlign = TextAlign.Center,
+        Column(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          Text(
+            text = "Frecuencia Personalizada",
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Black,
+            color = MoonGold,
+            textAlign = TextAlign.Center,
+          )
+          Text(
+            text = "Ajusta de 80 a 1200 Hz con sonoridad automática confortable",
+            fontSize = 11.5.sp,
+            color = CreamText.copy(alpha = 0.85f),
+            textAlign = TextAlign.Center,
+          )
+        }
+
+        TutaWizardStepBar(
+          steps = wizardSteps,
+          currentStep = currentStep,
+          flashProgress = flashProgress,
+          onStepClick = { step -> currentStep = step },
         )
-        Text(
-          text = "Ajusta de 80 a 1200 Hz con sonoridad automática confortable",
-          fontSize = 12.sp,
-          color = CreamText.copy(alpha = 0.85f),
-          textAlign = TextAlign.Center,
-        )
-      }
+
+        if (currentStep == 0) {
 
       // 1. Carrier Frequency Card
       GeneratorCard(
@@ -552,8 +599,8 @@ fun CustomFrequencyScreen(
         }
       }
 
-      // 6. Voice and Mantra Card
-      GeneratorCard(title = "6. Acompañamiento con mi voz") {
+      // 4. Voice and Mantra Card
+      GeneratorCard(title = "4. Acompañamiento con mi voz") {
         Row(
           modifier = Modifier.fillMaxWidth(),
           verticalAlignment = Alignment.CenterVertically,
@@ -755,63 +802,14 @@ fun CustomFrequencyScreen(
         }
       }
 
-      Button(
-        onClick = onStartSession,
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .height(54.dp)
-            .testTag("btn_start_custom_session"),
-        shape = RoundedCornerShape(16.dp),
-        colors =
-          ButtonDefaults.buttonColors(
-            containerColor = HealingGreenDarkEnd,
-            contentColor = Color.White,
-          ),
-      ) {
-        Icon(
-          imageVector = Icons.Rounded.PlayArrow,
-          contentDescription = null,
-          tint = Color.White,
-          modifier = Modifier.size(22.dp),
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-          text = "Iniciar sesión (${state.durationMinutes} min)",
-          fontSize = 16.sp,
-          fontWeight = FontWeight.Black,
-        )
-      }
-
-      OutlinedButton(
-        onClick = onSendToPatient,
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .height(48.dp)
-            .testTag("btn_custom_enviar_paciente"),
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, MoonAmber.copy(alpha = if (canSendToPatient) 0.7f else 0.45f)),
-      ) {
-        Icon(
-          imageVector = if (canSendToPatient) Icons.Rounded.QrCode2 else Icons.Rounded.Lock,
-          contentDescription = null,
-          tint = MoonGold,
-          modifier = Modifier.size(18.dp),
-        )
-        Spacer(modifier = Modifier.width(7.dp))
-        Text(
-          text =
-            if (canSendToPatient) "Enviar plan diario a usuario (QR)"
-            else "Enviar plan diario a usuario (QR) · PRO",
-          color = MoonGold,
-          fontSize = 12.5.sp,
-          fontWeight = FontWeight.Bold,
-          maxLines = 1,
-        )
-      }
+      TutaWizardNavRow(
+        backLabel = "Retornar",
+        nextLabel = "Siguiente",
+        backTestTag = "btn_custom_retornar_step0",
+        nextTestTag = "btn_custom_siguiente_resumen",
+        onBack = onBack,
+        onNext = { currentStep = 1 },
+      )
 
       state.feedbackMessage?.let { msg ->
         Surface(
@@ -931,8 +929,122 @@ fun CustomFrequencyScreen(
           }
         }
       }
+      } else {
+        // STEP 1: Clean summary of configured parameters + Iniciar sesión + Enviar QR + Retornar
+        TutaSectionCard(title = "✨ Resumen de la sesión") {
+          TutaSummaryRow(
+            label = "Frecuencia",
+            value =
+              if (isSpecialWaveSelected) "${formatHz(shownHz)} Hz (portadora ${formatHz(state.carrierHz)} Hz)"
+              else "${formatHz(shownHz)} Hz",
+            valueColor = MoonGold,
+          )
+          TutaSummaryRow(label = "Modo de sonido", value = soundSummaryLabel)
+          TutaSummaryRow(
+            label = "Duración",
+            value = "${state.durationMinutes} min",
+            valueColor = Color(0xFF86EFAC),
+          )
+          TutaSummaryRow(
+            label = "Color de luz",
+            value = selectedLight?.name ?: state.selectedLightKey,
+            dotColor = selectedLight?.color,
+          )
+          TutaSummaryRow(
+            label = "Audífonos",
+            value = if (state.soundMode.requiresHeadphones) "Recomendados" else "Opcionales",
+          )
+          TutaSummaryRow(label = "Mi voz", value = voiceSummaryLabel)
+          TutaSummaryRow(label = "Nivel suave", value = "$comfortGainPct%")
+        }
+
+        Button(
+          onClick = onStartSession,
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .minimumInteractiveComponentSize()
+              .height(54.dp)
+              .testTag("btn_start_custom_session"),
+          shape = RoundedCornerShape(16.dp),
+          colors =
+            ButtonDefaults.buttonColors(
+              containerColor = HealingGreenDarkEnd,
+              contentColor = Color.White,
+            ),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.PlayArrow,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(22.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(
+            text = "Iniciar sesión (${state.durationMinutes} min)",
+            fontSize = 15.5.sp,
+            fontWeight = FontWeight.Black,
+          )
+        }
+
+        OutlinedButton(
+          onClick = onSendToPatient,
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .minimumInteractiveComponentSize()
+              .height(48.dp)
+              .testTag("btn_custom_enviar_paciente"),
+          shape = RoundedCornerShape(14.dp),
+          border = BorderStroke(1.dp, MoonAmber.copy(alpha = if (canSendToPatient) 0.7f else 0.45f)),
+        ) {
+          Icon(
+            imageVector = if (canSendToPatient) Icons.Rounded.QrCode2 else Icons.Rounded.Lock,
+            contentDescription = null,
+            tint = MoonGold,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(7.dp))
+          Text(
+            text =
+              if (canSendToPatient) "Enviar plan diario a usuario (QR)"
+              else "Enviar plan diario a usuario (QR) · PRO",
+            color = MoonGold,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+          )
+        }
+
+        OutlinedButton(
+          onClick = { currentStep = 0 },
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .minimumInteractiveComponentSize()
+              .height(48.dp)
+              .testTag("btn_custom_retornar_resumen"),
+          shape = RoundedCornerShape(14.dp),
+          border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.6f)),
+        ) {
+          Icon(
+            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = null,
+            tint = MoonGoldWarm,
+            modifier = Modifier.size(16.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(
+            text = "Retornar a configurar",
+            color = MoonGoldWarm,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+          )
+        }
+      }
 
       Spacer(modifier = Modifier.height(16.dp))
+      }
     }
   }
 

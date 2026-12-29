@@ -176,7 +176,6 @@ fun ChakraExplorerScreen(
               Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
-                .clickable(onClick = onOpenVitalHarmony)
                 .testTag("card_explorer_vital_harmony"),
             shape = RoundedCornerShape(18.dp),
             color = DeepNightCard,
@@ -269,9 +268,7 @@ private fun ChakraFrequencyCard(
     modifier =
       Modifier
         .fillMaxWidth()
-        .minimumInteractiveComponentSize()
         .clip(RoundedCornerShape(18.dp))
-        .clickable(onClick = onContinue)
         .testTag("card_freq_${freq.hz}"),
     shape = RoundedCornerShape(18.dp),
     color = DeepNightCard,
@@ -351,9 +348,9 @@ private fun ChakraFrequencyCard(
             verticalArrangement = Arrangement.spacedBy(4.dp),
           ) {
             Surface(
-              shape = CircleShape,
-              color = NightIndigoBg,
-              border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+              shape = RoundedCornerShape(8.dp),
+              color = NightIndigoBg.copy(alpha = 0.72f),
+              border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f)),
             ) {
               Row(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
