@@ -93,7 +93,7 @@ class RemoteConfigManager(private val context: Context) {
 
   companion object {
     const val EXPECTED_APP_ID = "tuta-killa-pro"
-    const val GITHUB_REPO = "pecholatino/tuta-killa-pro"
+    const val GITHUB_REPO = "pecholatino/Tuta-Killa-Chakras"
     const val CONFIG_FILE_NAME = "config_pro.json"
     const val REMOTE_CONFIG_API_URL =
       "https://api.github.com/repos/$GITHUB_REPO/contents/$CONFIG_FILE_NAME?ref=main"
@@ -105,7 +105,7 @@ class RemoteConfigManager(private val context: Context) {
     private const val KEY_LAST_UPDATED_MS = "last_updated_ms"
     private const val KEY_SOURCE_LABEL = "source_label"
     private const val KEY_SEED_VERSION = "seed_version"
-    private const val CURRENT_SEED_VERSION = 2
+    private const val CURRENT_SEED_VERSION = 3
 
     private val EXPECTED_KEYS =
       listOf(
@@ -239,8 +239,9 @@ class RemoteConfigManager(private val context: Context) {
     if (seedVersion < CURRENT_SEED_VERSION) {
       val oldJson = prefs.getString(KEY_CACHED_JSON, null)
       val oldParsed = oldJson?.let { parseConfigJson(it, sourceLabel = "GitHub") }
+      val hasStaleRepoUrl = oldJson?.contains("pecholatino/tuta-killa-pro", ignoreCase = true) == true
       prefs.edit().putInt(KEY_SEED_VERSION, CURRENT_SEED_VERSION).apply()
-      if (oldParsed == null || (oldParsed.activePriceCount() == 0 && bundled.activePriceCount() > 0)) {
+      if (oldParsed == null || hasStaleRepoUrl || (oldParsed.activePriceCount() == 0 && bundled.activePriceCount() > 0)) {
         prefs
           .edit()
           .remove(KEY_CACHED_JSON)
