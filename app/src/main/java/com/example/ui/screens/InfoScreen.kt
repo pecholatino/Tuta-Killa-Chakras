@@ -244,7 +244,7 @@ fun InfoScreen(onBackToPortada: () -> Unit) {
           "Tu cerebro no está siempre igual. Cambia de ritmo según lo que haces: cuando estás alerta, cuando te relajas, cuando meditas y cuando duermes profundo."
         )
         InfoParagraph(
-          "Esos ritmos se miden en Hz (veces por segundo). TUTA KILLA PRO te guía suavemente de un ritmo a otro, como bajar las escaleras del día hacia el sueño."
+          "Esos ritmos se miden en Hz (veces por segundo). TUTA KILLA CHAKRAS te guía suavemente de un ritmo a otro, como bajar las escaleras del día hacia el sueño."
         )
         InfoMini(
           "Esto se llama arrastre cerebral o entrainment: si le das al cerebro un ritmo constante y suave, tiende a seguirlo. Es el mismo principio por el que te da sueño con el sonido de la lluvia."
@@ -383,7 +383,7 @@ fun InfoScreen(onBackToPortada: () -> Unit) {
           author = "Daniela P. - Cuenca",
           session = "🌿 ALLI KAWSAY - Bienestar",
         )
-        InfoMini("⭐ 4.9 / 5 - Basado en las primeras personas que probaron TUTA KILLA PRO.")
+        InfoMini("⭐ 4.9 / 5 - Basado en las primeras personas que probaron TUTA KILLA CHAKRAS.")
       }
 
       Surface(
@@ -403,7 +403,7 @@ fun InfoScreen(onBackToPortada: () -> Unit) {
       }
 
       Text(
-        text = "TUTA KILLA PRO • Noche de Luna • Luz + Audio sincronizados",
+        text = "TUTA KILLA CHAKRAS • Noche de Luna • Luz + Audio sincronizados",
         fontSize = 12.5.sp,
         color = Color(0xFF888888),
         textAlign = TextAlign.Center,

@@ -39,7 +39,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.licensing.LicensePlan
+import com.example.model.BinauralWavePreset
+import com.example.model.ChakraAudioStyle
+import com.example.model.PatientPrescription
 import com.example.model.PlaybackMode
+import com.example.model.PrescriptionSourceTab
+import com.example.model.RecommendedProgramType
+import com.example.model.SoundMode
+import com.example.model.Spatial8DSpeed
 import com.example.ui.AudioKind
 import com.example.ui.ChakraViewModel
 import com.example.ui.ClientViewModel
@@ -59,6 +66,8 @@ import com.example.ui.screens.InicioFinScreen
 import com.example.ui.screens.LicenseScreen
 import com.example.ui.screens.MantraDetailStudioScreen
 import com.example.ui.screens.MantraHubScreen
+import com.example.ui.screens.PatientPlanDraft
+import com.example.ui.screens.PatientPlanGeneratorScreen
 import com.example.ui.screens.PortadaScreen
 import com.example.ui.screens.PresetsScreen
 import com.example.ui.screens.ProtocolSessionScreen
@@ -94,6 +103,7 @@ object TutaKillaRoutes {
   const val MANTRA_HUB = "mantra_hub"
   const val MANTRA_STUDIO = "mantra_studio"
   const val CLIENT_REGISTRY = "client_registry"
+  const val PATIENT_PLAN_QR = "patient_plan_qr"
 }
 
 class MainActivity : ComponentActivity() {
@@ -132,6 +142,9 @@ fun TutaKillaApp(
   val qrTestUrl by viewModel.qrTestUrl.collectAsStateWithLifecycle()
   val voiceIntervalSeconds by viewModel.voiceIntervalSeconds.collectAsStateWithLifecycle()
   val licenseStatus by viewModel.licenseStatus.collectAsStateWithLifecycle()
+  val therapistSummary by viewModel.therapistSummary.collectAsStateWithLifecycle()
+  val packFeedback by viewModel.packFeedback.collectAsStateWithLifecycle()
+  val lastIssueResult by viewModel.lastIssueResult.collectAsStateWithLifecycle()
   val remoteConfig by viewModel.remoteConfig.collectAsStateWithLifecycle()
   val remoteConfigFeedback by viewModel.remoteConfigFeedback.collectAsStateWithLifecycle()
   val isRefreshingRemoteConfig by viewModel.isRefreshingRemoteConfig.collectAsStateWithLifecycle()
@@ -160,6 +173,7 @@ fun TutaKillaApp(
   val recommendedPlanHint by clientViewModel.recommendedPlanHint.collectAsStateWithLifecycle()
   val clientFeedbackBanner by clientViewModel.feedbackBanner.collectAsStateWithLifecycle()
   var initialLicensePlan by remember { mutableStateOf(LicensePlan.PRO) }
+  var patientPlanDraft by remember { mutableStateOf(PatientPlanDraft()) }
 
   LaunchedEffect(Unit) {
     viewModel.refreshLicenseStatus()
@@ -356,8 +370,25 @@ fun TutaKillaApp(
         },
         onOpenQrTest = {
           viewModel.stopPreviewPlayback()
-          clientViewModel.setRecommendedPlanHint("${activeSession.title} (${activeSession.durationMinutes} min)")
-          navController.navigate(TutaKillaRoutes.QR_TEST)
+          viewModel.clearLastIssueResult()
+          patientPlanDraft =
+            PatientPlanDraft(
+              sourceTab = PrescriptionSourceTab.TUTA_KILLA,
+              prescription =
+                PatientPrescription(
+                  rxId = "",
+                  patientName = registeredClients.firstOrNull { it.id == selectedClientId }?.fullName.orEmpty(),
+                  therapistName = therapistSummary.therapistName,
+                  therapistWhatsapp = therapistSummary.therapistWhatsapp,
+                  title = "${activeSession.title} (${activeSession.subtitle})",
+                  programType = RecommendedProgramType.TUTA_KILLA,
+                  tutaKillaSession = activeSession,
+                  durationMinutes = activeSession.durationMinutes,
+                  totalDoses = 7,
+                  validDays = 15,
+                ),
+            )
+          navController.navigate(TutaKillaRoutes.PATIENT_PLAN_QR)
         },
         onUpgradeToPro = {
           viewModel.stopPreviewPlayback()
@@ -508,13 +539,22 @@ fun TutaKillaApp(
         remoteConfigFeedback = remoteConfigFeedback,
         isRefreshingRemoteConfig = isRefreshingRemoteConfig,
         activationFeedback = activationFeedback,
+        therapistSummary = therapistSummary,
+        packFeedback = packFeedback,
         updateResult = updateResult,
         initialSelectedPlan = initialLicensePlan,
         onActivateCode = { viewModel.activateLicenseCode(it) },
+        onRedeemPackCode = { viewModel.redeemPackCode(it) },
+        onClearPackFeedback = { viewModel.clearPackFeedback() },
+        onOpenPatientPlanQr = {
+          viewModel.clearLastIssueResult()
+          navController.navigate(TutaKillaRoutes.PATIENT_PLAN_QR)
+        },
         onCheckUpdates = { viewModel.checkForUpdates() },
         onClearFeedback = { viewModel.clearActivationFeedback() },
         onBack = {
           viewModel.clearActivationFeedback()
+          viewModel.clearPackFeedback()
           navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
         },
       )
@@ -636,10 +676,43 @@ fun TutaKillaApp(
         canSendToPatient = licenseStatus.canUseSessions,
         onSendToPatient = {
           protocolViewModel.stopPreview()
-          clientViewModel.setRecommendedPlanHint(
-            "${com.example.model.formatHz(customGenState.carrierHz)} Hz · ${customGenState.soundMode.shortLabel} (${customGenState.durationMinutes} min)"
-          )
-          navController.navigate(TutaKillaRoutes.QR_TEST)
+          viewModel.clearLastIssueResult()
+          val style =
+            when (customGenState.soundMode) {
+              SoundMode.PURE_TONE -> ChakraAudioStyle.PURE_SOLFEGGIO
+              SoundMode.BINAURAL -> ChakraAudioStyle.SOLFEGGIO_BINAURAL
+              SoundMode.EIGHT_D -> ChakraAudioStyle.SOLFEGGIO_8D
+            }
+          val preset =
+            BinauralWavePreset.entries.minByOrNull { kotlin.math.abs(it.beatHz - customGenState.beatHz) }
+              ?: BinauralWavePreset.THETA
+          val speed =
+            when (customGenState.orbitSpeed) {
+              com.example.model.OrbitSpeed.SLOW -> Spatial8DSpeed.SLOW
+              com.example.model.OrbitSpeed.HARMONIC -> Spatial8DSpeed.MEDIUM
+              com.example.model.OrbitSpeed.ACTIVE -> Spatial8DSpeed.DYNAMIC
+            }
+          patientPlanDraft =
+            PatientPlanDraft(
+              sourceTab = PrescriptionSourceTab.QUICK_BASE,
+              prescription =
+                PatientPrescription(
+                  rxId = "",
+                  patientName = registeredClients.firstOrNull { it.id == selectedClientId }?.fullName.orEmpty(),
+                  therapistName = therapistSummary.therapistName,
+                  therapistWhatsapp = therapistSummary.therapistWhatsapp,
+                  title = "Frecuencia ${com.example.model.formatHz(customGenState.carrierHz)} Hz",
+                  programType = RecommendedProgramType.CHAKRA,
+                  customCarrierHz = customGenState.carrierHz,
+                  audioStyle = style,
+                  binauralPreset = preset,
+                  spatial8DSpeed = speed,
+                  durationMinutes = customGenState.durationMinutes,
+                  totalDoses = 7,
+                  validDays = 15,
+                ),
+            )
+          navController.navigate(TutaKillaRoutes.PATIENT_PLAN_QR)
         },
         onBack = {
           protocolViewModel.stopPreview()
@@ -709,8 +782,39 @@ fun TutaKillaApp(
         onSendToPatient = {
           protocolSessionState.config?.let { cfg ->
             protocolViewModel.stopPreview()
-            clientViewModel.setRecommendedPlanHint("${cfg.title} (${cfg.durationMinutes} min)")
-            navController.navigate(TutaKillaRoutes.QR_TEST)
+            viewModel.clearLastIssueResult()
+            val style =
+              when (cfg.soundMode) {
+                SoundMode.PURE_TONE -> ChakraAudioStyle.PURE_SOLFEGGIO
+                SoundMode.BINAURAL -> ChakraAudioStyle.SOLFEGGIO_BINAURAL
+                SoundMode.EIGHT_D -> ChakraAudioStyle.SOLFEGGIO_8D
+              }
+            val preset =
+              BinauralWavePreset.entries.minByOrNull { kotlin.math.abs(it.beatHz - cfg.beatHz) }
+                ?: BinauralWavePreset.THETA
+            val isJourney = cfg.journeySteps.isNotEmpty()
+            patientPlanDraft =
+              PatientPlanDraft(
+                sourceTab = if (isJourney) PrescriptionSourceTab.VITAL_HARMONY else PrescriptionSourceTab.QUICK_BASE,
+                prescription =
+                  PatientPrescription(
+                    rxId = "",
+                    patientName = registeredClients.firstOrNull { it.id == selectedClientId }?.fullName.orEmpty(),
+                    therapistName = therapistSummary.therapistName,
+                    therapistWhatsapp = therapistSummary.therapistWhatsapp,
+                    title = cfg.title,
+                    programType = if (isJourney) RecommendedProgramType.VITAL_HARMONY else RecommendedProgramType.CHAKRA,
+                    customCarrierHz = if (isJourney) 0.0 else cfg.carrierHz,
+                    audioStyle = style,
+                    binauralPreset = preset,
+                    durationMinutes = if (isJourney) cfg.minutesPerStep else cfg.durationMinutes,
+                    mantraText = cfg.affirmationText,
+                    guidanceNote = cfg.guideNote.take(140),
+                    totalDoses = 7,
+                    validDays = 15,
+                  ),
+              )
+            navController.navigate(TutaKillaRoutes.PATIENT_PLAN_QR)
           }
         },
         onResume = { protocolViewModel.resumeSession() },
@@ -826,10 +930,28 @@ fun TutaKillaApp(
         },
         onSendToPatient = {
           chakraViewModel.stopAllPreviews()
-          clientViewModel.setRecommendedPlanHint(
-            "Armonización Vital · ${vitalConfig.journeyMode.shortLabel} (${vitalConfig.minutesPerChakra} min c/u)"
-          )
-          navController.navigate(TutaKillaRoutes.QR_TEST)
+          viewModel.clearLastIssueResult()
+          patientPlanDraft =
+            PatientPlanDraft(
+              sourceTab = PrescriptionSourceTab.VITAL_HARMONY,
+              prescription =
+                PatientPrescription(
+                  rxId = "",
+                  patientName = registeredClients.firstOrNull { it.id == selectedClientId }?.fullName.orEmpty(),
+                  therapistName = therapistSummary.therapistName,
+                  therapistWhatsapp = therapistSummary.therapistWhatsapp,
+                  title = vitalConfig.journeyMode.title,
+                  programType = RecommendedProgramType.VITAL_HARMONY,
+                  vitalJourneyMode = vitalConfig.journeyMode,
+                  audioStyle = vitalConfig.audioStyle,
+                  binauralPreset = vitalConfig.binauralPreset,
+                  spatial8DSpeed = vitalConfig.spatial8DSpeed,
+                  durationMinutes = vitalConfig.minutesPerChakra,
+                  totalDoses = 7,
+                  validDays = 15,
+                ),
+            )
+          navController.navigate(TutaKillaRoutes.PATIENT_PLAN_QR)
         },
         onStartVitalSession = { mode ->
           viewModel.refreshLicenseStatus()
@@ -986,11 +1108,32 @@ fun TutaKillaApp(
         },
         onSendToPatient = {
           chakraViewModel.stopAllPreviews()
+          viewModel.clearLastIssueResult()
           val f = chakraConfig.frequency
-          clientViewModel.setRecommendedPlanHint(
-            "${f.hz} Hz • ${f.spanishName} (${chakraConfig.durationMinutes} min)"
-          )
-          navController.navigate(TutaKillaRoutes.QR_TEST)
+          patientPlanDraft =
+            PatientPlanDraft(
+              sourceTab = PrescriptionSourceTab.CHAKRAS,
+              prescription =
+                PatientPrescription(
+                  rxId = "",
+                  patientName = registeredClients.firstOrNull { it.id == selectedClientId }?.fullName.orEmpty(),
+                  therapistName = therapistSummary.therapistName,
+                  therapistWhatsapp = therapistSummary.therapistWhatsapp,
+                  title = "${f.hz} Hz • ${f.spanishName}",
+                  programType = RecommendedProgramType.CHAKRA,
+                  frequencyId = f.id,
+                  audioStyle = chakraConfig.audioStyle,
+                  binauralPreset = chakraConfig.binauralPreset,
+                  spatial8DSpeed = chakraConfig.spatial8DSpeed,
+                  durationMinutes = chakraConfig.durationMinutes,
+                  voiceRepeatSeconds = chakraConfig.voiceRepeatSeconds,
+                  mantraTitle = selectedMantra.title,
+                  mantraText = selectedMantra.text,
+                  totalDoses = 7,
+                  validDays = 15,
+                ),
+            )
+          navController.navigate(TutaKillaRoutes.PATIENT_PLAN_QR)
         },
         onStartSession = { mode ->
           viewModel.refreshLicenseStatus()
@@ -1139,6 +1282,42 @@ fun TutaKillaApp(
         onBack = { navController.popBackStack() },
       )
     }
+    composable(TutaKillaRoutes.PATIENT_PLAN_QR) {
+      LaunchedEffect(Unit) {
+        viewModel.refreshTherapistSummary()
+      }
+      val selectedClient =
+        remember(selectedClientId, registeredClients) {
+          registeredClients.firstOrNull { it.id == selectedClientId }
+        }
+      PatientPlanGeneratorScreen(
+        deviceCode = licenseStatus.deviceCode,
+        whatsappAdminNumber = remoteConfig.sanitizedWhatsappNumber(),
+        summary = therapistSummary,
+        initialDraft = patientPlanDraft,
+        clients = registeredClients,
+        selectedClient = selectedClient,
+        packFeedback = packFeedback,
+        issueResult = lastIssueResult,
+        onSelectClient = { clientViewModel.selectClient(it) },
+        onOpenClientRegistry = {
+          navController.navigate(TutaKillaRoutes.CLIENT_REGISTRY)
+        },
+        onUpdateTherapistProfile = { name, wa ->
+          viewModel.updateTherapistProfile(name, wa)
+        },
+        onRedeemPackCode = { viewModel.redeemPackCode(it) },
+        onClearPackFeedback = { viewModel.clearPackFeedback() },
+        onIssuePrescription = { rx ->
+          viewModel.issuePatientPrescription(rx)
+        },
+        onClearIssueResult = { viewModel.clearLastIssueResult() },
+        onBack = {
+          viewModel.clearPackFeedback()
+          navController.popBackStack()
+        },
+      )
+    }
   }
 
     val usesUnifiedTopBar =
@@ -1147,7 +1326,8 @@ fun TutaKillaApp(
         currentRoute == TutaKillaRoutes.CHAKRA_CONFIG ||
         currentRoute == TutaKillaRoutes.MANTRA_HUB ||
         currentRoute == TutaKillaRoutes.MANTRA_STUDIO ||
-        currentRoute == TutaKillaRoutes.CLIENT_REGISTRY
+        currentRoute == TutaKillaRoutes.CLIENT_REGISTRY ||
+        currentRoute == TutaKillaRoutes.PATIENT_PLAN_QR
 
     val canNavigateBack =
       currentRoute != null &&

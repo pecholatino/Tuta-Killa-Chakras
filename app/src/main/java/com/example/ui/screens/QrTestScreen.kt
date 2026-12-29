@@ -488,7 +488,7 @@ fun QrTestScreen(
                 if (qrPayloadMode == QrPayloadMode.CLIENT_CARD && selectedClient != null) {
                   "📋 FICHA QR · ${selectedClient.fullName.uppercase()}"
                 } else {
-                  "📲 COMPARTE TUTA KILLA PRO POR QR"
+                  "📲 COMPARTE TUTA KILLA CHAKRAS POR QR"
                 },
               fontSize = 16.sp,
               fontWeight = FontWeight.Black,
@@ -528,7 +528,7 @@ fun QrTestScreen(
               ) {
                 Image(
                   bitmap = bmp,
-                  contentDescription = "Código QR para descargar TUTA KILLA PRO",
+                  contentDescription = "Código QR para descargar TUTA KILLA CHAKRAS",
                   filterQuality = FilterQuality.None,
                   modifier = Modifier.fillMaxSize().padding(12.dp).testTag("img_qr_code"),
                 )
@@ -643,7 +643,7 @@ fun QrTestScreen(
                       if (selectedClient != null) {
                         selectedClient.shareableMessage(trimmedUrl, recommendedPlanHint)
                       } else {
-                        "🌙 Te recomiendo TUTA KILLA PRO (Luz + sonido binaural para dormir y bajar el estrés). Pruébala 7 días gratis aquí:\n$trimmedUrl"
+                        "🌙 Te recomiendo TUTA KILLA CHAKRAS (Luz + sonido binaural para dormir y bajar el estrés). Pruébala 7 días gratis aquí:\n$trimmedUrl"
                       }
                     val shareIntent =
                       Intent(Intent.ACTION_SEND).apply {
@@ -651,7 +651,7 @@ fun QrTestScreen(
                         putExtra(Intent.EXTRA_TEXT, shareText)
                       }
                     context.startActivity(
-                      Intent.createChooser(shareIntent, "Compartir TUTA KILLA PRO")
+                      Intent.createChooser(shareIntent, "Compartir TUTA KILLA CHAKRAS")
                     )
                   },
                   modifier = Modifier.weight(1.2f).height(48.dp).testTag("btn_qr_compartir"),
@@ -729,7 +729,7 @@ fun QrTestScreen(
                 border = BorderStroke(1.dp, Color(0xFF9CA3AF)),
               ) {
                 Text(
-                  text = "🔗 Restaurar enlace oficial TUTA KILLA PRO",
+                  text = "🔗 Restaurar enlace oficial TUTA KILLA CHAKRAS",
                   color = Color(0xFF111111),
                   fontSize = 12.sp,
                   fontWeight = FontWeight.Bold,
@@ -817,7 +817,7 @@ fun QrTestScreen(
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
               Text(
-                text = "📲 COMPARTE TUTA KILLA PRO POR QR",
+                text = "📲 COMPARTE TUTA KILLA CHAKRAS POR QR",
                 fontSize = 15.5.sp,
                 fontWeight = FontWeight.Black,
                 color = Color(0xFF111111),
@@ -846,7 +846,7 @@ fun QrTestScreen(
                 ) {
                   Image(
                     bitmap = bmp,
-                    contentDescription = "Código QR para descargar TUTA KILLA PRO",
+                    contentDescription = "Código QR para descargar TUTA KILLA CHAKRAS",
                     filterQuality = FilterQuality.None,
                     modifier = Modifier.fillMaxSize().padding(10.dp),
                   )
@@ -893,7 +893,7 @@ fun QrTestScreen(
             Text(
               text =
                 if (qrPayloadMode == QrPayloadMode.CLIENT_CARD) "Ficha personalizada + enlace de descarga"
-                else "Escanea para descargar TUTA KILLA PRO",
+                else "Escanea para descargar TUTA KILLA CHAKRAS",
               fontSize = 12.5.sp,
               color = Color(0xFF4B5563),
               textAlign = TextAlign.Center,

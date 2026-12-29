@@ -11,16 +11,21 @@ import com.example.audio.BinauralEngine
 import com.example.audio.VoiceRecorderManager
 import com.example.data.AudioRepository
 import com.example.licensing.ActivationResult
+import com.example.licensing.IssuePrescriptionResult
 import com.example.licensing.LicenseManager
 import com.example.licensing.LicenseStatus
+import com.example.licensing.PackRechargeResult
+import com.example.licensing.PatientPrescriptionManager
 import com.example.licensing.RemoteConfig
 import com.example.licensing.RemoteConfigManager
 import com.example.licensing.RemoteConfigResult
 import com.example.licensing.UpdateCheckResult
 import com.example.licensing.UpdateChecker
 import com.example.model.DailyAffirmation
+import com.example.model.PatientPrescription
 import com.example.model.PlaybackMode
 import com.example.model.SessionType
+import com.example.model.TherapistPackSummary
 import com.example.model.TutaKillaAffirmations
 import kotlin.math.PI
 import kotlin.math.cos
@@ -106,6 +111,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
 
   private val repository = AudioRepository(application)
   private val licenseManager = LicenseManager(application)
+  private val patientPrescriptionManager = PatientPrescriptionManager(application)
   private val remoteConfigManager = RemoteConfigManager(application)
   private val recorder = VoiceRecorderManager(application)
   private val previewPlayer = AudioPlayerManager()
@@ -125,6 +131,18 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   private val _licenseStatus =
     MutableStateFlow(licenseManager.currentStatus(trialDays = _remoteConfig.value.trialDays))
   val licenseStatus: StateFlow<LicenseStatus> = _licenseStatus.asStateFlow()
+
+  private val _therapistSummary =
+    MutableStateFlow(
+      patientPrescriptionManager.currentTherapistSummary(_licenseStatus.value.canUseVoice)
+    )
+  val therapistSummary: StateFlow<TherapistPackSummary> = _therapistSummary.asStateFlow()
+
+  private val _packFeedback = MutableStateFlow<Pair<Boolean, String>?>(null)
+  val packFeedback: StateFlow<Pair<Boolean, String>?> = _packFeedback.asStateFlow()
+
+  private val _lastIssueResult = MutableStateFlow<IssuePrescriptionResult?>(null)
+  val lastIssueResult: StateFlow<IssuePrescriptionResult?> = _lastIssueResult.asStateFlow()
 
   private val _activationFeedback = MutableStateFlow<Pair<Boolean, String>?>(null)
   val activationFeedback: StateFlow<Pair<Boolean, String>?> = _activationFeedback.asStateFlow()
@@ -227,7 +245,47 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun refreshLicenseStatus() {
-    _licenseStatus.value = licenseManager.currentStatus(trialDays = _remoteConfig.value.trialDays)
+    val status = licenseManager.currentStatus(trialDays = _remoteConfig.value.trialDays)
+    _licenseStatus.value = status
+    _therapistSummary.value =
+      patientPrescriptionManager.currentTherapistSummary(status.canUseVoice)
+  }
+
+  fun refreshTherapistSummary() {
+    _therapistSummary.value =
+      patientPrescriptionManager.currentTherapistSummary(_licenseStatus.value.canUseVoice)
+  }
+
+  fun updateTherapistProfile(name: String, whatsapp: String) {
+    patientPrescriptionManager.updateTherapistProfile(name, whatsapp)
+    refreshTherapistSummary()
+  }
+
+  fun redeemPackCode(rawCode: String) {
+    val deviceCode = _licenseStatus.value.deviceCode
+    when (val res = patientPrescriptionManager.redeemPackCode(rawCode, deviceCode)) {
+      is PackRechargeResult.Activated -> {
+        refreshTherapistSummary()
+        _packFeedback.value = true to res.message
+      }
+      is PackRechargeResult.Rejected -> {
+        _packFeedback.value = false to res.message
+      }
+    }
+  }
+
+  fun clearPackFeedback() {
+    _packFeedback.value = null
+  }
+
+  fun issuePatientPrescription(draft: PatientPrescription) {
+    val res = patientPrescriptionManager.issuePrescription(draft)
+    _lastIssueResult.value = res
+    refreshTherapistSummary()
+  }
+
+  fun clearLastIssueResult() {
+    _lastIssueResult.value = null
   }
 
   fun refreshRemoteConfig(silent: Boolean = false) {
@@ -280,6 +338,8 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     ) {
       is ActivationResult.Activated -> {
         _licenseStatus.value = res.status
+        _therapistSummary.value =
+          patientPrescriptionManager.currentTherapistSummary(res.status.canUseVoice)
         _activationFeedback.value = true to res.message
       }
       is ActivationResult.Rejected -> {

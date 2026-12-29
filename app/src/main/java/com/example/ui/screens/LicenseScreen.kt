@@ -70,9 +70,12 @@ import com.example.licensing.LicenseDuration
 import com.example.licensing.LicenseManager
 import com.example.licensing.LicensePlan
 import com.example.licensing.LicenseStatus
+import com.example.licensing.PackOption
 import com.example.licensing.RemoteConfig
 import com.example.licensing.UpdateCheckResult
+import com.example.model.TherapistPackSummary
 import com.example.ui.components.TutaKillaCompactHeader
+import com.example.ui.components.TutaOptionPill
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
 import com.example.ui.theme.HealingGreenDarkStart
@@ -91,9 +94,14 @@ fun LicenseScreen(
   remoteConfigFeedback: String? = null,
   isRefreshingRemoteConfig: Boolean = false,
   activationFeedback: Pair<Boolean, String>?,
+  therapistSummary: TherapistPackSummary? = null,
+  packFeedback: Pair<Boolean, String>? = null,
   updateResult: UpdateCheckResult,
   initialSelectedPlan: LicensePlan = LicensePlan.PRO,
   onActivateCode: (String) -> Unit,
+  onRedeemPackCode: (String) -> Unit = {},
+  onClearPackFeedback: () -> Unit = {},
+  onOpenPatientPlanQr: () -> Unit = {},
   onCheckUpdates: () -> Unit,
   onClearFeedback: () -> Unit,
   onBack: () -> Unit,
@@ -103,6 +111,9 @@ fun LicenseScreen(
   val context = LocalContext.current
   val clipboardManager = LocalClipboardManager.current
 
+  var showPacksTab by remember { mutableStateOf(false) }
+  var selectedPack by remember { mutableStateOf(PackOption.PACK_25) }
+  var packCodeInput by remember { mutableStateOf("") }
   var selectedPlan by remember(initialSelectedPlan) { mutableStateOf(initialSelectedPlan) }
   var selectedDuration by remember { mutableStateOf(LicenseDuration.DAYS_90) }
   var codeInput by remember { mutableStateOf("") }
@@ -146,7 +157,7 @@ fun LicenseScreen(
   val statusSubtext =
     when (licenseStatus.tier) {
       EffectiveTier.EXPIRED ->
-        "Tus audios grabados siguen guardados en tu teléfono. Elige un plan y pide tu código por WhatsApp para seguir usando TUTA KILLA PRO."
+        "Tus audios grabados siguen guardados en tu teléfono. Elige un plan y pide tu código por WhatsApp para seguir usando TUTA KILLA CHAKRAS."
       EffectiveTier.TRIAL_PRO ->
         "Tienes todas las funciones desbloqueadas durante ${remoteConfig.trialDays} días. Cuando quieras, activa tu Plan Básico o PRO sin perder tus grabaciones."
       EffectiveTier.PAID_BASIC ->
@@ -311,6 +322,237 @@ fun LicenseScreen(
         }
       }
 
+      // Flashing 2-tab menu: Activación PRO / Básico vs Packs para usuarios
+      val menuFlash = com.example.ui.components.rememberSelectionFlash("license_menu_flash")
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        TutaOptionPill(
+          label = "👑 Activación PRO",
+          selected = !showPacksTab,
+          flashProgress = menuFlash,
+          testTag = "tab_licencia_planes",
+          modifier = Modifier.weight(1f),
+          onClick = { showPacksTab = false },
+        )
+        TutaOptionPill(
+          label = "📦 Packs Usuarios",
+          selected = showPacksTab,
+          flashProgress = menuFlash,
+          testTag = "tab_licencia_packs",
+          modifier = Modifier.weight(1f),
+          onClick = { showPacksTab = true },
+        )
+      }
+
+      if (showPacksTab) {
+        val creditsRem = therapistSummary?.creditsRemaining ?: 0
+        val totalSent = therapistSummary?.totalSentCount ?: 0
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(18.dp),
+          color = Color.White,
+        ) {
+          Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = "Paquetes de envíos QR",
+                  fontSize = 15.5.sp,
+                  fontWeight = FontWeight.Black,
+                  color = Color(0xFF111111),
+                )
+                Text(
+                  text = "Enviados: $totalSent · Código: ${licenseStatus.deviceCode}",
+                  fontSize = 11.5.sp,
+                  color = Color(0xFF4B5563),
+                )
+              }
+              Surface(
+                shape = CircleShape,
+                color = if (creditsRem > 0) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
+                border = BorderStroke(1.dp, if (creditsRem > 0) SuccessEmerald else RecordCoral),
+              ) {
+                Text(
+                  text = "$creditsRem disp.",
+                  color = if (creditsRem > 0) Color(0xFF14532D) else Color(0xFF7F1D1D),
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Black,
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+              }
+            }
+
+            Text(
+              text = "1. Elige un pack para tus consultantes:",
+              fontSize = 12.5.sp,
+              fontWeight = FontWeight.Bold,
+              color = Color(0xFF111111),
+            )
+            FlowRow(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              PackOption.entries.forEach { opt ->
+                val isSelected = selectedPack == opt
+                Surface(
+                  modifier =
+                    Modifier
+                      .minimumInteractiveComponentSize()
+                      .clip(CircleShape)
+                      .clickable { selectedPack = opt }
+                      .testTag("license_pack_${opt.treatmentsCount}"),
+                  shape = CircleShape,
+                  color =
+                    if (isSelected) androidx.compose.ui.graphics.lerp(DeepNightCard, Color(0xFF1F2A56), menuFlash)
+                    else Color(0xFFF3F4F6),
+                  border =
+                    if (isSelected) BorderStroke((1.5f + 0.8f * menuFlash).dp, androidx.compose.ui.graphics.lerp(MoonGoldWarm, MoonGold, menuFlash))
+                    else BorderStroke(1.dp, Color(0xFFD1D5DB)),
+                ) {
+                  Text(
+                    text = "+${opt.treatmentsCount}",
+                    color = if (isSelected) MoonGold else Color(0xFF111111),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                  )
+                }
+              }
+            }
+            Text(
+              text = selectedPack.label,
+              color = HealingGreenDarkStart,
+              fontSize = 12.5.sp,
+              fontWeight = FontWeight.ExtraBold,
+            )
+
+            Button(
+              onClick = {
+                val msg =
+                  "Hola, quiero adquirir un *Pack para usuarios* en TUTA KILLA CHAKRAS.\n" +
+                    "• Código de teléfono: ${licenseStatus.deviceCode}\n" +
+                    "• Pack elegido: ${selectedPack.label}\n" +
+                    "Por favor envíame los datos para activar la recarga."
+                val waUri =
+                  Uri.parse(
+                    "https://wa.me/${remoteConfig.sanitizedWhatsappNumber()}?text=${Uri.encode(msg)}"
+                  )
+                context.startActivity(Intent(Intent.ACTION_VIEW, waUri))
+              },
+              modifier = Modifier.fillMaxWidth().height(50.dp).testTag("btn_pedir_pack_wa"),
+              shape = RoundedCornerShape(12.dp),
+              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+            ) {
+              Text(
+                text = "📲 Pedir pack por WhatsApp",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Black,
+              )
+            }
+
+            OutlinedTextField(
+              value = packCodeInput,
+              onValueChange = {
+                packCodeInput = it.uppercase()
+                onClearPackFeedback()
+              },
+              modifier = Modifier.fillMaxWidth().testTag("input_licencia_codigo_pack"),
+              label = { Text("Código de recarga recibido") },
+              placeholder = { Text("XXXX-XXXX-XXXX-XXXX") },
+              singleLine = true,
+              colors =
+                OutlinedTextFieldDefaults.colors(
+                  focusedTextColor = Color(0xFF111111),
+                  unfocusedTextColor = Color(0xFF111111),
+                  focusedBorderColor = HealingGreenDarkStart,
+                  unfocusedBorderColor = Color(0xFFCCCCCC),
+                ),
+            )
+
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              OutlinedButton(
+                onClick = {
+                  val clip = clipboardManager.getText()?.text?.trim().orEmpty()
+                  if (clip.isNotEmpty()) {
+                    packCodeInput = clip.uppercase()
+                    onClearPackFeedback()
+                  }
+                },
+                modifier = Modifier.weight(0.95f).height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, HealingGreenDarkStart),
+              ) {
+                Icon(Icons.Rounded.ContentPaste, contentDescription = null, tint = HealingGreenDarkStart, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(5.dp))
+                Text("Pegar", color = HealingGreenDarkStart, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+              }
+
+              val canRedeem = packCodeInput.trim().length >= 16
+              Button(
+                onClick = { onRedeemPackCode(packCodeInput) },
+                enabled = canRedeem,
+                modifier = Modifier.weight(1.25f).height(48.dp).testTag("btn_activar_pack_licencia"),
+                shape = RoundedCornerShape(12.dp),
+                colors =
+                  ButtonDefaults.buttonColors(
+                    containerColor = DeepNightCard,
+                    contentColor = Color.White,
+                    disabledContainerColor = Color(0xFFE5E7EB),
+                    disabledContentColor = Color(0xFF4B5563),
+                  ),
+              ) {
+                Text("ACTIVAR PACK", fontWeight = FontWeight.Black, fontSize = 13.sp)
+              }
+            }
+
+            packFeedback?.let { (ok, msg) ->
+              Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                color = if (ok) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
+                border = BorderStroke(1.dp, if (ok) SuccessEmerald else RecordCoral),
+              ) {
+                Text(
+                  text = msg,
+                  color = if (ok) Color(0xFF14532D) else Color(0xFF7F1D1D),
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Bold,
+                  modifier = Modifier.padding(10.dp),
+                )
+              }
+            }
+
+            OutlinedButton(
+              onClick = onOpenPatientPlanQr,
+              modifier = Modifier.fillMaxWidth().height(48.dp).testTag("btn_licencia_ir_generador_qr"),
+              shape = RoundedCornerShape(12.dp),
+              border = BorderStroke(1.2.dp, DeepNightCard),
+            ) {
+              Text(
+                text = "📲 Abrir Generador de Plan Diario QR",
+                color = DeepNightCard,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+              )
+            }
+          }
+        }
+      } else {
+
       // Plan Picker + WhatsApp Card
       Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -423,7 +665,7 @@ fun LicenseScreen(
               val priceLine =
                 if (selectedPrice != null) "\n• Valor: $selectedPrice" else ""
               val msg =
-                "Hola, quiero activar TUTA KILLA PRO.\n" +
+                "Hola, quiero activar TUTA KILLA CHAKRAS.\n" +
                   "• Código de teléfono: ${licenseStatus.deviceCode}\n" +
                   "• Plan elegido: ${selectedPlan.displayName}\n" +
                   "• Tiempo: ${selectedDuration.label}" +
@@ -571,6 +813,7 @@ fun LicenseScreen(
             }
           }
         }
+      }
       }
 
       // App Update Checker Card
@@ -744,7 +987,7 @@ fun LicenseScreen(
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text(
-            text = "1. ¿Qué calificación le das a TUTA KILLA PRO?",
+            text = "1. ¿Qué calificación le das a TUTA KILLA CHAKRAS?",
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White,
@@ -835,7 +1078,7 @@ fun LicenseScreen(
             val commentText =
               if (surveyComment.isBlank()) "Sin comentario adicional" else surveyComment.trim()
             val msg =
-              "🎁 ENCUESTA TUTA KILLA PRO (+3 días gratis)\n" +
+              "🎁 ENCUESTA TUTA KILLA CHAKRAS (+3 días gratis)\n" +
                 "• Calificación: $surveyStars/5 ⭐\n" +
                 "• Sesión más usada: $surveySession\n" +
                 "• Experiencia: $commentText\n" +

@@ -153,7 +153,7 @@ fun PortadaScreen(
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-          text = "TUTA KILLA PRO",
+          text = "TUTA KILLA CHAKRAS",
           fontSize = 26.sp,
           fontWeight = FontWeight.Bold,
           letterSpacing = 3.sp,
@@ -437,7 +437,7 @@ fun PortadaScreen(
               textAlign = TextAlign.Center,
             )
             Text(
-              text = "✨ Adquirir planes y activar código",
+              text = "✨ Planes PRO/Básico y packs QR",
               fontSize = 12.sp,
               fontWeight = FontWeight.SemiBold,
               color = CreamText,

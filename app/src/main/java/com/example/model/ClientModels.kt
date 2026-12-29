@@ -26,7 +26,7 @@ data class ClientRecord(
 
   fun displaySummaryForQr(downloadUrl: String, activePlanHint: String = ""): String =
     buildString {
-      appendLine("TUTA KILLA PRO · FICHA DE CONSULTANTE")
+      appendLine("TUTA KILLA CHAKRAS · FICHA DE CONSULTANTE")
       appendLine("Nombre: $fullName")
       if (idNumber.isNotBlank()) appendLine("Cédula/ID: $idNumber")
       if (phone.isNotBlank()) appendLine("Teléfono: $phone")
@@ -43,7 +43,7 @@ data class ClientRecord(
 
   fun shareableMessage(downloadUrl: String, activePlanHint: String = ""): String =
     buildString {
-      appendLine("🌙 Hola $fullName, te comparto tu acceso y plan de bienestar en TUTA KILLA PRO:")
+      appendLine("🌙 Hola $fullName, te comparto tu acceso y plan de bienestar en TUTA KILLA CHAKRAS:")
       if (idNumber.isNotBlank()) appendLine("• Cédula/ID: $idNumber")
       val effectivePlan = recommendedPlan.ifBlank { activePlanHint }
       if (effectivePlan.isNotBlank()) appendLine("• Plan recomendado: $effectivePlan")

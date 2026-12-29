@@ -28,6 +28,9 @@ data class LicenseStatus(
   val canUseVoice: Boolean
     get() = tier == EffectiveTier.TRIAL_PRO || tier == EffectiveTier.PAID_PRO
 
+  val canUseAiAssistant: Boolean
+    get() = tier == EffectiveTier.TRIAL_PRO || tier == EffectiveTier.PAID_PRO
+
   val shortBadgeText: String
     get() =
       when (tier) {
@@ -83,7 +86,15 @@ class LicenseManager(private val context: Context) {
       if (!androidId.isNullOrBlank() && androidId != "9774d56d682e549c") {
         androidId
       } else {
-        UUID.randomUUID().toString()
+        val savedSeedKey = "persistent_fallback_seed"
+        val savedSeed = prefs.getString(savedSeedKey, null)
+        if (!savedSeed.isNullOrBlank()) {
+          savedSeed
+        } else {
+          val newSeed = UUID.randomUUID().toString()
+          prefs.edit().putString(savedSeedKey, newSeed).apply()
+          newSeed
+        }
       }
 
     val derived = LicenseCrypto.deriveDeviceCode(seed)
@@ -173,6 +184,11 @@ class LicenseManager(private val context: Context) {
       LicenseCrypto.VerifyOutcome.InvalidFormat -> {
         return ActivationResult.Rejected(
           "El código no tiene el formato correcto. Debe tener 16 caracteres (ej. XXXX-XXXX-XXXX-XXXX)."
+        )
+      }
+      LicenseCrypto.VerifyOutcome.IsPackCodeInstead -> {
+        return ActivationResult.Rejected(
+          "Este código corresponde a un Pack para usuarios. Ingrésalo en «Adquirir packs para usuarios»."
         )
       }
       LicenseCrypto.VerifyOutcome.WrongDeviceOrTampered -> {

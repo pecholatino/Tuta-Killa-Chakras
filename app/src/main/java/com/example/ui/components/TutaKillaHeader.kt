@@ -50,7 +50,7 @@ fun TutaKillaCompactHeader(modifier: Modifier = Modifier) {
 
       Column(horizontalAlignment = Alignment.Start) {
         Text(
-          text = "TUTA KILLA PRO",
+          text = "TUTA KILLA CHAKRAS",
           fontSize = 18.sp,
           fontWeight = FontWeight.Bold,
           letterSpacing = 2.4.sp,

@@ -237,7 +237,7 @@ fun InicioFinScreen(
             border = BorderStroke(1.dp, RecordCoral.copy(alpha = 0.65f)),
           ) {
             Text(
-              text = "✕ Cerrar Tuta Killa Pro",
+              text = "✕ Cerrar Tuta Killa Chakras",
               color = RecordCoral,
               fontSize = 13.5.sp,
               fontWeight = FontWeight.Bold,
