@@ -374,6 +374,7 @@ fun TutaKillaApp(
           patientPlanDraft =
             PatientPlanDraft(
               sourceTab = PrescriptionSourceTab.TUTA_KILLA,
+              isLockedTreatment = true,
               prescription =
                 PatientPrescription(
                   rxId = "",
@@ -548,6 +549,7 @@ fun TutaKillaApp(
         onClearPackFeedback = { viewModel.clearPackFeedback() },
         onOpenPatientPlanQr = {
           viewModel.clearLastIssueResult()
+          patientPlanDraft = PatientPlanDraft(isLockedTreatment = false)
           navController.navigate(TutaKillaRoutes.PATIENT_PLAN_QR)
         },
         onCheckUpdates = { viewModel.checkForUpdates() },
@@ -695,6 +697,7 @@ fun TutaKillaApp(
           patientPlanDraft =
             PatientPlanDraft(
               sourceTab = PrescriptionSourceTab.QUICK_BASE,
+              isLockedTreatment = true,
               prescription =
                 PatientPrescription(
                   rxId = "",
@@ -796,6 +799,7 @@ fun TutaKillaApp(
             patientPlanDraft =
               PatientPlanDraft(
                 sourceTab = if (isJourney) PrescriptionSourceTab.VITAL_HARMONY else PrescriptionSourceTab.QUICK_BASE,
+                isLockedTreatment = true,
                 prescription =
                   PatientPrescription(
                     rxId = "",
@@ -934,6 +938,7 @@ fun TutaKillaApp(
           patientPlanDraft =
             PatientPlanDraft(
               sourceTab = PrescriptionSourceTab.VITAL_HARMONY,
+              isLockedTreatment = true,
               prescription =
                 PatientPrescription(
                   rxId = "",
@@ -1113,6 +1118,7 @@ fun TutaKillaApp(
           patientPlanDraft =
             PatientPlanDraft(
               sourceTab = PrescriptionSourceTab.CHAKRAS,
+              isLockedTreatment = true,
               prescription =
                 PatientPrescription(
                   rxId = "",

@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCard
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -109,6 +110,7 @@ import java.util.Locale
 
 data class PatientPlanDraft(
   val sourceTab: PrescriptionSourceTab = PrescriptionSourceTab.QUICK_BASE,
+  val isLockedTreatment: Boolean = false,
   val prescription: PatientPrescription =
     PatientPrescription(
       rxId = "",
@@ -149,8 +151,6 @@ fun PatientPlanGeneratorScreen(
   onClearIssueResult: () -> Unit,
   onBack: () -> Unit,
 ) {
-  BackHandler { onBack() }
-
   val context = LocalContext.current
   val clipboardManager = LocalClipboardManager.current
   val flash = rememberSelectionFlash("rx_gen_flash")
@@ -185,6 +185,19 @@ fun PatientPlanGeneratorScreen(
     displayedCode?.let { generatePrescriptionQrBitmap(it, sizePx = 760) }
   }
 
+  val isShowingQrOnly = displayedCode != null && qrBitmap != null
+  val handleTopBack: () -> Unit = {
+    if (isShowingQrOnly) {
+      previewRecord = null
+      copiedToast = false
+      onClearIssueResult()
+    } else {
+      onBack()
+    }
+  }
+
+  BackHandler(onBack = handleTopBack)
+
   val doseOptions = remember { listOf(1, 3, 5, 7, 10, 14, 21, 30) }
   val validDaysOptions = remember { listOf(0 to "Sin límite", 7 to "7 d", 15 to "15 d", 30 to "30 d", 60 to "60 d") }
 
@@ -200,11 +213,173 @@ fun PatientPlanGeneratorScreen(
           .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
       ChakraTopBar(
-        backLabel = "Atrás",
+        backLabel = if (isShowingQrOnly) "Volver" else "Atrás",
         backTestTag = "btn_rx_gen_back",
-        onBack = onBack,
+        onBack = handleTopBack,
       )
 
+      if (isShowingQrOnly && displayedCode != null && qrBitmap != null) {
+        val shareText =
+          buildString {
+            appendLine("🌙 *PLAN DIARIO · TUTA KILLA CHAKRAS*")
+            appendLine("Consultante: $displayedPatient")
+            appendLine("Tratamiento: $displayedTitle")
+            appendLine("Sesiones incluidas: $displayedDoses")
+            if (displayedValidDays > 0) appendLine("Vigencia: $displayedValidDays días")
+            appendLine("Centro: ${therapistName.ifBlank { summary.therapistName }}")
+            appendLine()
+            appendLine("Código de activación:")
+            append(displayedCode)
+          }
+
+        Column(
+          modifier =
+            Modifier
+              .fillMaxSize()
+              .verticalScroll(rememberScrollState())
+              .padding(horizontal = 16.dp, vertical = 12.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.Center,
+        ) {
+          Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            color = Color.White,
+            border = BorderStroke(2.dp, SuccessEmerald),
+          ) {
+            Column(
+              modifier = Modifier.padding(horizontal = 18.dp, vertical = 20.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              Text(
+                text = "✅ PLAN QR LISTO",
+                color = Color(0xFF14532D),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Black,
+                textAlign = TextAlign.Center,
+              )
+              Text(
+                text = displayedPatient,
+                color = Color(0xFF111827),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+              )
+              Text(
+                text =
+                  "$displayedTitle · $displayedDoses sesiones" +
+                    if (displayedValidDays > 0) " · Vigencia $displayedValidDays d" else " · Sin caducidad",
+                color = Color(0xFF374151),
+                fontSize = 12.5.sp,
+                textAlign = TextAlign.Center,
+              )
+
+              Surface(
+                modifier =
+                  Modifier
+                    .size(250.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { fullscreenQrPayload = displayedCode to "$displayedPatient • $displayedTitle" },
+                shape = RoundedCornerShape(16.dp),
+                color = Color.White,
+                border = BorderStroke(2.dp, Color(0xFF111111)),
+              ) {
+                Image(
+                  bitmap = qrBitmap,
+                  contentDescription = "Código QR del plan diario para $displayedPatient",
+                  filterQuality = FilterQuality.None,
+                  modifier = Modifier.fillMaxSize().padding(12.dp).testTag("img_rx_qr_code"),
+                )
+              }
+
+              Text(
+                text = "🔍 Toca el QR para ampliarlo en pantalla completa",
+                color = Color(0xFF047857),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+              )
+
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                OutlinedButton(
+                  onClick = {
+                    clipboardManager.setText(AnnotatedString(displayedCode))
+                    copiedToast = true
+                  },
+                  modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("btn_rx_copiar"),
+                  shape = RoundedCornerShape(12.dp),
+                  border = BorderStroke(1.2.dp, DeepNightCard),
+                ) {
+                  Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = DeepNightCard, modifier = Modifier.size(16.dp))
+                  Spacer(modifier = Modifier.width(5.dp))
+                  Text(if (copiedToast) "Copiado" else "Copiar", color = DeepNightCard, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                }
+
+                Button(
+                  onClick = {
+                    val intent =
+                      Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, shareText)
+                      }
+                    context.startActivity(Intent.createChooser(intent, "Compartir Plan Diario"))
+                  },
+                  modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("btn_rx_compartir"),
+                  shape = RoundedCornerShape(12.dp),
+                  colors = ButtonDefaults.buttonColors(containerColor = DeepNightCard),
+                ) {
+                  Icon(Icons.Rounded.Share, contentDescription = null, tint = MoonGold, modifier = Modifier.size(16.dp))
+                  Spacer(modifier = Modifier.width(5.dp))
+                  Text("Compartir", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                }
+              }
+
+              Button(
+                onClick = {
+                  val waPhone = selectedClient?.normalizedWhatsAppPhone().orEmpty()
+                  val url =
+                    if (waPhone.isNotBlank()) "https://wa.me/$waPhone?text=${Uri.encode(shareText)}"
+                    else "https://api.whatsapp.com/send?text=${Uri.encode(shareText)}"
+                  runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("btn_rx_whatsapp"),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+              ) {
+                Text(
+                  text =
+                    if (selectedClient != null && selectedClient.normalizedWhatsAppPhone().isNotBlank())
+                      "📲 Enviar por WhatsApp a ${selectedClient.fullName.substringBefore(" ")}"
+                    else "📲 Enviar plan por WhatsApp",
+                  color = Color.White,
+                  fontWeight = FontWeight.Black,
+                  fontSize = 13.5.sp,
+                )
+              }
+            }
+          }
+
+          Spacer(modifier = Modifier.height(14.dp))
+
+          OutlinedButton(
+            onClick = handleTopBack,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("btn_rx_volver_form"),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.2.dp, MoonGold.copy(alpha = 0.65f)),
+          ) {
+            Text(
+              text = if (previewRecord != null) "Cerrar vista previa" else "Volver a editar / generar otro",
+              color = MoonGold,
+              fontSize = 13.sp,
+              fontWeight = FontWeight.Bold,
+            )
+          }
+        }
+      } else {
       LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -301,150 +476,22 @@ fun PatientPlanGeneratorScreen(
           }
         }
 
-        // Issued QR Display Card (if generated or selected from history)
-        if (displayedCode != null && qrBitmap != null) {
-          item {
-            Surface(
-              modifier = Modifier.fillMaxWidth(),
-              shape = RoundedCornerShape(18.dp),
-              color = Color.White,
-              border = BorderStroke(2.dp, SuccessEmerald),
-            ) {
-              Column(
-                modifier = Modifier.padding(14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
-                Text(
-                  text = "✅ PLAN QR LISTO · $displayedPatient",
-                  color = Color(0xFF14532D),
-                  fontSize = 14.5.sp,
-                  fontWeight = FontWeight.Black,
-                  textAlign = TextAlign.Center,
+        // Selected Treatment Summary OR Full Source Protocol Picker
+        item {
+          if (initialDraft.isLockedTreatment) {
+            TutaSectionCard(title = "Tratamiento configurado") {
+              TutaSummaryRow(label = "Protocolo", value = draft.title, valueColor = MoonGold)
+              TutaSummaryRow(label = "Parámetros", value = draft.technicalSummary)
+              if (draft.mantraText.isNotBlank()) {
+                TutaSummaryRow(
+                  label = "Mantra",
+                  value = draft.mantraText.take(90),
+                  valueColor = CreamText,
                 )
-                Text(
-                  text =
-                    "$displayedTitle · $displayedDoses sesiones" +
-                      if (displayedValidDays > 0) " · Vigencia $displayedValidDays d" else " · Sin caducidad",
-                  color = Color(0xFF374151),
-                  fontSize = 12.sp,
-                  textAlign = TextAlign.Center,
-                )
-
-                Surface(
-                  modifier =
-                    Modifier
-                      .size(210.dp)
-                      .clip(RoundedCornerShape(14.dp))
-                      .clickable { fullscreenQrPayload = displayedCode to "$displayedPatient • $displayedTitle" },
-                  shape = RoundedCornerShape(14.dp),
-                  color = Color.White,
-                  border = BorderStroke(2.dp, Color(0xFF111111)),
-                ) {
-                  Image(
-                    bitmap = qrBitmap,
-                    contentDescription = "Código QR del plan diario para $displayedPatient",
-                    filterQuality = FilterQuality.None,
-                    modifier = Modifier.fillMaxSize().padding(10.dp).testTag("img_rx_qr_code"),
-                  )
-                }
-                Text(
-                  text = "🔍 Toca el QR para ampliarlo en pantalla completa",
-                  color = Color(0xFF047857),
-                  fontSize = 11.5.sp,
-                  fontWeight = FontWeight.Bold,
-                )
-
-                val shareText =
-                  buildString {
-                    appendLine("🌙 *PLAN DIARIO · TUTA KILLA CHAKRAS*")
-                    appendLine("Consultante: $displayedPatient")
-                    appendLine("Tratamiento: $displayedTitle")
-                    appendLine("Sesiones incluidas: $displayedDoses")
-                    if (displayedValidDays > 0) appendLine("Vigencia: $displayedValidDays días")
-                    appendLine("Centro: ${therapistName.ifBlank { summary.therapistName }}")
-                    appendLine()
-                    appendLine("Código de activación:")
-                    append(displayedCode)
-                  }
-
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                  OutlinedButton(
-                    onClick = {
-                      clipboardManager.setText(AnnotatedString(displayedCode))
-                      copiedToast = true
-                    },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("btn_rx_copiar"),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.2.dp, DeepNightCard),
-                  ) {
-                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = DeepNightCard, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(if (copiedToast) "Copiado" else "Copiar", color = DeepNightCard, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                  }
-
-                  Button(
-                    onClick = {
-                      val intent =
-                        Intent(Intent.ACTION_SEND).apply {
-                          type = "text/plain"
-                          putExtra(Intent.EXTRA_TEXT, shareText)
-                        }
-                      context.startActivity(Intent.createChooser(intent, "Compartir Plan Diario"))
-                    },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("btn_rx_compartir"),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = DeepNightCard),
-                  ) {
-                    Icon(Icons.Rounded.Share, contentDescription = null, tint = MoonGold, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text("Compartir", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                  }
-                }
-
-                Button(
-                  onClick = {
-                    val waPhone = selectedClient?.normalizedWhatsAppPhone().orEmpty()
-                    val url =
-                      if (waPhone.isNotBlank()) "https://wa.me/$waPhone?text=${Uri.encode(shareText)}"
-                      else "https://api.whatsapp.com/send?text=${Uri.encode(shareText)}"
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                  },
-                  modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("btn_rx_whatsapp"),
-                  shape = RoundedCornerShape(12.dp),
-                  colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
-                ) {
-                  Text(
-                    text =
-                      if (selectedClient != null && selectedClient.normalizedWhatsAppPhone().isNotBlank())
-                        "📲 Enviar por WhatsApp a ${selectedClient.fullName.substringBefore(" ")}"
-                      else "📲 Enviar plan por WhatsApp",
-                    color = Color.White,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 13.sp,
-                  )
-                }
-
-                if (previewRecord != null) {
-                  OutlinedButton(
-                    onClick = { previewRecord = null },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(10.dp),
-                  ) {
-                    Text("Cerrar vista previa del historial", color = Color(0xFF374151), fontSize = 12.sp)
-                  }
-                }
               }
             }
-          }
-        }
-
-        // Source Protocol Picker
-        item {
-          TutaSectionCard(title = "1. Elige el tratamiento a prescribir") {
+          } else {
+            TutaSectionCard(title = "1. Elige el tratamiento a prescribir") {
             Row(
               modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
               horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -619,12 +666,17 @@ fun PatientPlanGeneratorScreen(
                 )
               }
             }
+            }
           }
         }
 
         // Patient & Therapist Details
         item {
-          TutaSectionCard(title = "2. Datos del consultante y terapeuta") {
+          TutaSectionCard(
+            title =
+              if (initialDraft.isLockedTreatment) "1. Datos del consultante y terapeuta"
+              else "2. Datos del consultante y terapeuta",
+          ) {
             if (clients.isNotEmpty()) {
               Text("Consultante registrado:", color = MutedLavender, fontSize = 11.5.sp)
               Row(
@@ -696,7 +748,11 @@ fun PatientPlanGeneratorScreen(
 
         // Doses & Validity + Generate Button
         item {
-          TutaSectionCard(title = "3. Dosis, vigencia y generación") {
+          TutaSectionCard(
+            title =
+              if (initialDraft.isLockedTreatment) "2. Dosis, vigencia y generación"
+              else "3. Dosis, vigencia y generación",
+          ) {
             Text("Sesiones autorizadas:", color = MutedLavender, fontSize = 11.5.sp)
             FlowRow(
               horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -850,6 +906,7 @@ fun PatientPlanGeneratorScreen(
             }
           }
         }
+      }
       }
     }
   }
