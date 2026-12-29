@@ -30,6 +30,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -55,23 +58,21 @@ import androidx.compose.ui.unit.sp
 import com.example.model.ChakraCatalog
 import com.example.model.ChakraFrequency
 import com.example.ui.components.ChakraTopBar
+import com.example.ui.components.TutaOptionPill
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
+import com.example.ui.theme.HealingGreenDarkEnd
+import com.example.ui.theme.MoonAmber
 import com.example.ui.theme.MoonGold
+import com.example.ui.theme.MoonGoldWarm
 import com.example.ui.theme.MutedLavender
 import com.example.ui.theme.NightIndigoBg
 import com.example.ui.theme.SuccessEmerald
 
-private val ExplorerCardBg = Color(0xFF141933)
-private val ExplorerMetaBg = Color(0xFF2D2546)
-private val ExplorerVioletBg = Color(0xFF282046)
-private val ExplorerVioletBorder = Color(0xFF8B6CF6)
-private val ExplorerEmerald = Color(0xFF2E9E6E)
-
-private enum class ChakraFilter(val emoji: String, val label: String) {
-  ALL("✨", "Todos (9)"),
-  CHAKRAS("🌈", "7 Chakras"),
-  BASE("🪨", "Base 174·285"),
+private enum class ChakraFilter(val label: String) {
+  ALL("Todos (9)"),
+  CHAKRAS("7 Chakras"),
+  BASE("Base 174·285"),
 }
 
 @Composable
@@ -106,7 +107,7 @@ fun ChakraExplorerScreen(
     Column(
       modifier =
         Modifier
-          .widthIn(max = 460.dp)
+          .widthIn(max = 520.dp)
           .fillMaxSize()
           .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
@@ -119,32 +120,33 @@ fun ChakraExplorerScreen(
       LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
+        // Header matching CustomFrequencyScreen
         item {
           Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
           ) {
             Text(
               text = "7 Chakras y Solfeggio",
-              fontSize = 21.sp,
+              fontSize = 20.sp,
               fontWeight = FontWeight.Black,
               color = MoonGold,
               textAlign = TextAlign.Center,
             )
             Text(
               text = "Elige una frecuencia con luz cromática, sonido y mantra guía",
-              fontSize = 13.sp,
-              lineHeight = 18.sp,
-              color = MutedLavender,
+              fontSize = 12.sp,
+              lineHeight = 16.sp,
+              color = CreamText.copy(alpha = 0.85f),
               textAlign = TextAlign.Center,
-              modifier = Modifier.padding(horizontal = 12.dp),
             )
           }
         }
 
+        // Sleek filter pills row
         item {
           Row(
             modifier =
@@ -155,37 +157,12 @@ fun ChakraExplorerScreen(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             ChakraFilter.entries.forEach { filter ->
-              val active = selectedFilter == filter
-              Surface(
-                modifier =
-                  Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(CircleShape)
-                    .clickable { selectedFilter = filter }
-                    .testTag("filter_chakra_${filter.name.lowercase()}"),
-                shape = CircleShape,
-                color = if (active) MoonGold else ExplorerCardBg,
-                border =
-                  BorderStroke(
-                    width = 1.dp,
-                    color = if (active) MoonGold else Color.White.copy(alpha = 0.22f),
-                  ),
-              ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                  Text(text = filter.emoji, fontSize = 13.sp)
-                  Text(
-                    text = filter.label,
-                    color = if (active) DeepNightCard else Color.White,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                  )
-                }
-              }
+              TutaOptionPill(
+                label = filter.label,
+                selected = selectedFilter == filter,
+                onClick = { selectedFilter = filter },
+                testTag = "filter_chakra_${filter.name.lowercase()}",
+              )
             }
 
             Surface(
@@ -196,19 +173,24 @@ fun ChakraExplorerScreen(
                   .clickable(onClick = onOpenMantras)
                   .testTag("btn_chakras_ir_mantras"),
               shape = CircleShape,
-              color = ExplorerVioletBg,
-              border = BorderStroke(1.dp, ExplorerVioletBorder.copy(alpha = 0.72f)),
+              color = NightIndigoBg,
+              border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.55f)),
             ) {
               Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
               ) {
-                Text(text = "🕉️", fontSize = 13.sp)
+                Icon(
+                  imageVector = Icons.Rounded.LibraryMusic,
+                  contentDescription = null,
+                  tint = MoonGoldWarm,
+                  modifier = Modifier.size(14.dp),
+                )
                 Text(
                   text = "Mantras",
-                  color = Color.White,
-                  fontSize = 12.5.sp,
+                  color = MoonGoldWarm,
+                  fontSize = 12.sp,
                   fontWeight = FontWeight.Bold,
                   maxLines = 1,
                 )
@@ -217,30 +199,31 @@ fun ChakraExplorerScreen(
           }
         }
 
-        // Featured Armonización Vital card
+        // Featured Armonización Vital card (sole solid green CTA on this screen)
         item {
           Surface(
             modifier =
               Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(onClick = onOpenVitalHarmony)
                 .testTag("card_explorer_vital_harmony"),
-            shape = RoundedCornerShape(20.dp),
-            color = ExplorerCardBg,
-            shadowElevation = 4.dp,
-            border = BorderStroke(1.2.dp, MoonGold.copy(alpha = 0.65f)),
+            shape = RoundedCornerShape(18.dp),
+            color = DeepNightCard,
+            border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.45f)),
           ) {
             Column(modifier = Modifier.fillMaxWidth()) {
               Box(
                 modifier =
                   Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
+                    .height(3.dp)
                     .background(
                       Brush.horizontalGradient(ChakraCatalog.sevenChakras.map { it.color })
                     )
               )
               Column(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
               ) {
                 Row(
@@ -248,36 +231,33 @@ fun ChakraExplorerScreen(
                   horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                   Surface(
-                    modifier = Modifier.size(54.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MoonGold.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.48f)),
+                    modifier = Modifier.size(46.dp),
+                    shape = RoundedCornerShape(13.dp),
+                    color = NightIndigoBg,
+                    border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.45f)),
                   ) {
                     Box(contentAlignment = Alignment.Center) {
                       Icon(
                         imageVector = Icons.Rounded.AutoAwesome,
                         contentDescription = null,
                         tint = MoonGold,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(22.dp),
                       )
                     }
                   }
                   Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                   ) {
-                    Surface(shape = CircleShape, color = ExplorerMetaBg) {
-                      Text(
-                        text = "Sesión completa • 7 Chakras",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFD6CCFF),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                      )
-                    }
+                    Text(
+                      text = "Sesión completa · 7 Chakras",
+                      fontSize = 11.sp,
+                      fontWeight = FontWeight.Bold,
+                      color = MoonGoldWarm,
+                    )
                     Text(
                       text = "Armonización Vital",
-                      fontSize = 16.5.sp,
+                      fontSize = 16.sp,
                       fontWeight = FontWeight.Black,
                       color = Color.White,
                     )
@@ -285,26 +265,30 @@ fun ChakraExplorerScreen(
                 }
 
                 Text(
-                  text = "Recorrido continuo por todos los chakras con transición suave de luz, Hz y voz.",
-                  fontSize = 13.sp,
-                  lineHeight = 18.sp,
-                  color = CreamText.copy(alpha = 0.9f),
+                  text = "Recorrido continuo por todos los chakras con transición suave de luz, Hz y voz guía.",
+                  fontSize = 12.sp,
+                  lineHeight = 17.sp,
+                  color = CreamText.copy(alpha = 0.85f),
                 )
 
                 Button(
                   onClick = onOpenVitalHarmony,
-                  modifier = Modifier.fillMaxWidth().height(48.dp),
-                  shape = RoundedCornerShape(13.dp),
+                  modifier =
+                    Modifier
+                      .fillMaxWidth()
+                      .minimumInteractiveComponentSize()
+                      .height(48.dp),
+                  shape = RoundedCornerShape(14.dp),
                   colors =
                     ButtonDefaults.buttonColors(
-                      containerColor = ExplorerEmerald,
+                      containerColor = HealingGreenDarkEnd,
                       contentColor = Color.White,
                     ),
                 ) {
                   Icon(
                     imageVector = Icons.Rounded.PlayArrow,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(19.dp),
                   )
                   Spacer(modifier = Modifier.width(6.dp))
                   Text(
@@ -344,37 +328,37 @@ private fun ChakraFrequencyCard(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(20.dp))
+        .minimumInteractiveComponentSize()
+        .clip(RoundedCornerShape(18.dp))
         .clickable(onClick = onClick)
         .testTag("card_freq_${freq.hz}"),
-    shape = RoundedCornerShape(20.dp),
-    color = ExplorerCardBg,
-    border = BorderStroke(1.2.dp, freq.color.copy(alpha = 0.55f)),
-    shadowElevation = 4.dp,
+    shape = RoundedCornerShape(18.dp),
+    color = DeepNightCard,
+    border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.28f)),
   ) {
     Column(modifier = Modifier.fillMaxWidth()) {
       Box(
         modifier =
           Modifier
             .fillMaxWidth()
-            .height(4.dp)
-            .background(freq.color)
+            .height(3.dp)
+            .background(freq.color.copy(alpha = 0.85f))
       )
 
       Column(
-        modifier = Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(11.dp),
+        modifier = Modifier.padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
       ) {
         Row(
           modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.Top,
+          verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           Surface(
-            modifier = Modifier.size(54.dp),
+            modifier = Modifier.size(52.dp),
             shape = RoundedCornerShape(14.dp),
-            color = freq.color.copy(alpha = 0.22f),
-            border = BorderStroke(1.1.dp, freq.color.copy(alpha = 0.72f)),
+            color = NightIndigoBg,
+            border = BorderStroke(1.2.dp, freq.color.copy(alpha = 0.65f)),
           ) {
             Column(
               horizontalAlignment = Alignment.CenterHorizontally,
@@ -382,7 +366,7 @@ private fun ChakraFrequencyCard(
             ) {
               Text(
                 text = "${freq.hz}",
-                fontSize = 16.sp,
+                fontSize = 15.5.sp,
                 fontWeight = FontWeight.Black,
                 color = Color.White,
               )
@@ -390,137 +374,138 @@ private fun ChakraFrequencyCard(
                 text = "Hz",
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                color = CreamText.copy(alpha = 0.9f),
+                color = freq.color,
               )
             }
           }
 
           Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
           ) {
-            FlowRow(
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-              verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-              Surface(shape = CircleShape, color = ExplorerMetaBg) {
-                Text(
-                  text = freq.orderLabel,
-                  fontSize = 11.sp,
-                  fontWeight = FontWeight.Bold,
-                  color = Color(0xFFD6CCFF),
-                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-              }
-
-              if (hasVoice) {
-                Surface(shape = CircleShape, color = SuccessEmerald.copy(alpha = 0.25f)) {
-                  Text(
-                    text = "Voz lista",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFA7F3D0),
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                  )
-                }
-              }
-
-              if (hasMusic) {
-                Surface(shape = CircleShape, color = ExplorerVioletBg) {
-                  Text(
-                    text = "Audio",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFD6CCFF),
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                  )
-                }
-              }
-            }
-
             Text(
-              text = freq.sanskritName,
-              fontSize = 16.5.sp,
-              lineHeight = 21.sp,
-              fontWeight = FontWeight.Black,
+              text = freq.orderLabel,
+              fontSize = 11.sp,
+              fontWeight = FontWeight.Bold,
+              color = MoonGoldWarm,
+            )
+            Text(
+              text = "${freq.sanskritName} · ${freq.spanishName}",
+              fontSize = 15.5.sp,
+              lineHeight = 20.sp,
+              fontWeight = FontWeight.ExtraBold,
               color = Color.White,
             )
+            Text(
+              text = freq.purpose,
+              fontSize = 12.sp,
+              lineHeight = 16.5.sp,
+              color = MutedLavender,
+            )
+          }
+
+          Surface(
+            shape = CircleShape,
+            color = NightIndigoBg,
+            border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.45f)),
+          ) {
+            Box(
+              modifier = Modifier.size(34.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = "Configurar ${freq.hz} Hz",
+                tint = MoonGold,
+                modifier = Modifier.size(20.dp),
+              )
+            }
           }
         }
 
-        Text(
-          text = freq.purpose,
-          fontSize = 13.sp,
-          lineHeight = 18.sp,
-          color = CreamText.copy(alpha = 0.9f),
-        )
-
         FlowRow(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalArrangement = Arrangement.spacedBy(7.dp),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           Surface(
             shape = CircleShape,
-            color = NightIndigoBg.copy(alpha = 0.7f),
-            border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.25f)),
-          ) {
-            Text(
-              text = "${freq.hz} Hz · Mantra ${freq.bijaMantra}",
-              fontSize = 11.5.sp,
-              fontWeight = FontWeight.SemiBold,
-              color = Color.White,
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-          }
-
-          Surface(
-            shape = CircleShape,
-            color = freq.color.copy(alpha = 0.14f),
-            border = BorderStroke(0.9.dp, freq.color.copy(alpha = 0.72f)),
+            color = NightIndigoBg,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
           ) {
             Row(
-              modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
               Box(
                 modifier =
                   Modifier
-                    .size(9.dp)
+                    .size(7.dp)
                     .clip(CircleShape)
                     .background(freq.color)
               )
               Text(
-                text = "Luz ${freq.sanskritName}",
-                fontSize = 11.5.sp,
+                text = "Mantra ${freq.bijaMantra}",
+                fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White,
+                color = CreamText,
               )
             }
           }
-        }
 
-        Button(
-          onClick = onClick,
-          modifier = Modifier.fillMaxWidth().height(48.dp),
-          shape = RoundedCornerShape(13.dp),
-          colors =
-            ButtonDefaults.buttonColors(
-              containerColor = ExplorerEmerald,
-              contentColor = Color.White,
-            ),
-        ) {
-          Icon(
-            imageVector = Icons.Rounded.PlayArrow,
-            contentDescription = "Configurar ${freq.hz} Hz",
-            modifier = Modifier.size(18.dp),
-          )
-          Spacer(modifier = Modifier.width(6.dp))
-          Text(
-            text = "Ir a sesión ${freq.hz} Hz",
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.Bold,
-          )
+          if (hasVoice) {
+            Surface(
+              shape = CircleShape,
+              color = NightIndigoBg,
+              border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.55f)),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Mic,
+                  contentDescription = null,
+                  tint = Color(0xFF6EE7B7),
+                  modifier = Modifier.size(12.dp),
+                )
+                Text(
+                  text = "Voz lista",
+                  fontSize = 11.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = Color(0xFFA7F3D0),
+                )
+              }
+            }
+          }
+
+          if (hasMusic) {
+            Surface(
+              shape = CircleShape,
+              color = NightIndigoBg,
+              border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.45f)),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.LibraryMusic,
+                  contentDescription = null,
+                  tint = MoonGoldWarm,
+                  modifier = Modifier.size(12.dp),
+                )
+                Text(
+                  text = "Audio",
+                  fontSize = 11.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = MoonGoldWarm,
+                )
+              }
+            }
+          }
         }
       }
     }

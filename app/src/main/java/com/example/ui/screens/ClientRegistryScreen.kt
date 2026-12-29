@@ -36,10 +36,13 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -71,6 +74,8 @@ import androidx.compose.ui.unit.sp
 import com.example.model.ClientPlanSuggestions
 import com.example.model.ClientRecord
 import com.example.ui.components.ChakraTopBar
+import com.example.ui.components.TutaOptionPill
+import com.example.ui.components.TutaSectionCard
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
@@ -81,10 +86,6 @@ import com.example.ui.theme.MutedLavender
 import com.example.ui.theme.NightIndigoBg
 import com.example.ui.theme.RecordCoral
 import com.example.ui.theme.SuccessEmerald
-
-private val ClientCardBg = Color(0xFF141933)
-private val ClientMetaBg = Color(0xFF2D2546)
-private val ClientAccent = Color(0xFF2E9E6E)
 
 @Composable
 fun ClientRegistryScreen(
@@ -154,11 +155,12 @@ fun ClientRegistryScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
+        // Header matching CustomFrequencyScreen
         item {
           Column(
             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
           ) {
             Text(
               text = "Registro de Consultantes",
@@ -169,97 +171,105 @@ fun ClientRegistryScreen(
             )
             Text(
               text = "Guarda nombre, cédula, teléfono y plan para enlazarlos directo al QR",
-              fontSize = 12.5.sp,
-              lineHeight = 17.sp,
-              color = MutedLavender,
+              fontSize = 12.sp,
+              lineHeight = 16.sp,
+              color = CreamText.copy(alpha = 0.85f),
               textAlign = TextAlign.Center,
             )
           }
         }
 
-        // Primary action + count row
+        // Control card matching CustomFrequencyScreen section card style
         item {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Button(
-              onClick = {
-                editingClient = null
-                showFormDialog = true
-              },
-              modifier =
-                Modifier
-                  .weight(1f)
-                  .height(48.dp)
-                  .testTag("btn_nuevo_consultante"),
-              shape = RoundedCornerShape(14.dp),
-              colors =
-                ButtonDefaults.buttonColors(
-                  containerColor = ClientAccent,
-                  contentColor = Color.White,
-                ),
+          TutaSectionCard(title = "1. Buscar y gestionar consultantes") {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalAlignment = Alignment.CenterVertically,
             ) {
-              Icon(
-                imageVector = Icons.Rounded.PersonAdd,
-                contentDescription = null,
-                modifier = Modifier.size(19.dp),
-              )
-              Spacer(modifier = Modifier.width(6.dp))
-              Text(
-                text = "Registrar consultante",
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-              )
-            }
-
-            Surface(
-              shape = CircleShape,
-              color = ClientMetaBg,
-              border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.45f)),
-            ) {
-              Text(
-                text = "${clients.size}",
-                color = MoonGold,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Black,
-                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-              )
-            }
-          }
-        }
-
-        // Search bar
-        item {
-          OutlinedTextField(
-            value = searchQuery,
-            onValueChange = onSearchChange,
-            modifier = Modifier.fillMaxWidth().testTag("input_buscar_consultante"),
-            placeholder = { Text("Buscar por nombre, cédula o teléfono...") },
-            singleLine = true,
-            leadingIcon = {
-              Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = "Buscar",
-                tint = MoonGoldWarm,
-              )
-            },
-            trailingIcon = {
-              if (searchQuery.isNotEmpty()) {
-                IconButton(onClick = { onSearchChange("") }) {
-                  Icon(
-                    imageVector = Icons.Rounded.Clear,
-                    contentDescription = "Limpiar búsqueda",
-                    tint = MutedLavender,
-                  )
-                }
+              Button(
+                onClick = {
+                  editingClient = null
+                  showFormDialog = true
+                },
+                modifier =
+                  Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .height(48.dp)
+                    .testTag("btn_nuevo_consultante"),
+                shape = RoundedCornerShape(14.dp),
+                colors =
+                  ButtonDefaults.buttonColors(
+                    containerColor = HealingGreenDarkEnd,
+                    contentColor = Color.White,
+                  ),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.PersonAdd,
+                  contentDescription = null,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                  text = "Registrar consultante",
+                  fontSize = 13.sp,
+                  fontWeight = FontWeight.Bold,
+                  maxLines = 1,
+                )
               }
-            },
-            shape = RoundedCornerShape(14.dp),
-            colors = clientFieldColors(),
-          )
+
+              Surface(
+                shape = CircleShape,
+                color = NightIndigoBg,
+                border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.45f)),
+              ) {
+                Text(
+                  text = "${clients.size} reg.",
+                  color = MoonGold,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Bold,
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+              }
+            }
+
+            OutlinedTextField(
+              value = searchQuery,
+              onValueChange = onSearchChange,
+              modifier = Modifier.fillMaxWidth().testTag("input_buscar_consultante"),
+              placeholder = {
+                Text(
+                  text = "Buscar por nombre, cédula o teléfono...",
+                  color = MutedLavender.copy(alpha = 0.75f),
+                  fontSize = 13.sp,
+                )
+              },
+              singleLine = true,
+              leadingIcon = {
+                Icon(
+                  imageVector = Icons.Rounded.Search,
+                  contentDescription = "Buscar",
+                  tint = MoonGoldWarm,
+                  modifier = Modifier.size(19.dp),
+                )
+              },
+              trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                  IconButton(onClick = { onSearchChange("") }) {
+                    Icon(
+                      imageVector = Icons.Rounded.Clear,
+                      contentDescription = "Limpiar búsqueda",
+                      tint = MutedLavender,
+                      modifier = Modifier.size(18.dp),
+                    )
+                  }
+                }
+              },
+              shape = RoundedCornerShape(12.dp),
+              colors = clientFieldColors(),
+            )
+          }
         }
 
         if (filteredClients.isEmpty()) {
@@ -271,11 +281,27 @@ fun ClientRegistryScreen(
               border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.28f)),
             ) {
               Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
               ) {
-                Text(text = if (clients.isEmpty()) "📋" else "🔍", fontSize = 32.sp)
+                Surface(
+                  modifier = Modifier.size(52.dp),
+                  shape = RoundedCornerShape(14.dp),
+                  color = NightIndigoBg,
+                  border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.35f)),
+                ) {
+                  Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                      imageVector =
+                        if (clients.isEmpty()) Icons.Rounded.GroupAdd
+                        else Icons.Rounded.SearchOff,
+                      contentDescription = null,
+                      tint = MoonGold,
+                      modifier = Modifier.size(26.dp),
+                    )
+                  }
+                }
                 Text(
                   text =
                     if (clients.isEmpty()) "Aún no hay consultantes registrados"
@@ -292,23 +318,27 @@ fun ClientRegistryScreen(
                     } else {
                       "Prueba con otro nombre, cédula o número telefónico."
                     },
-                  fontSize = 12.5.sp,
-                  lineHeight = 18.sp,
+                  fontSize = 12.sp,
+                  lineHeight = 17.sp,
                   color = MutedLavender,
                   textAlign = TextAlign.Center,
                 )
                 if (clients.isEmpty()) {
-                  Spacer(modifier = Modifier.height(4.dp))
-                  Button(
+                  OutlinedButton(
                     onClick = {
                       editingClient = null
                       showFormDialog = true
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = ClientAccent),
-                    shape = RoundedCornerShape(13.dp),
-                    modifier = Modifier.height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.65f)),
+                    modifier = Modifier.minimumInteractiveComponentSize().height(48.dp),
                   ) {
-                    Text("Agregar primer consultante", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(
+                      text = "Agregar primer consultante",
+                      color = MoonGold,
+                      fontWeight = FontWeight.Bold,
+                      fontSize = 13.sp,
+                    )
                   }
                 }
               }
@@ -394,112 +424,107 @@ private fun ClientRecordCard(
   onDelete: () -> Unit,
   onSendQr: () -> Unit,
 ) {
-  val accentColor = if (isLinked) MoonGold else ClientAccent
   Surface(
     modifier =
       Modifier
         .fillMaxWidth()
         .testTag("card_consultante_${client.id}"),
     shape = RoundedCornerShape(18.dp),
-    color = ClientCardBg,
-    border = BorderStroke(if (isLinked) 1.6.dp else 1.dp, accentColor.copy(alpha = if (isLinked) 0.85f else 0.45f)),
-    shadowElevation = 4.dp,
+    color = DeepNightCard,
+    border =
+      BorderStroke(
+        width = if (isLinked) 1.5.dp else 1.dp,
+        color = if (isLinked) MoonGold.copy(alpha = 0.78f) else MoonAmber.copy(alpha = 0.28f),
+      ),
   ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-      Box(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .height(4.dp)
-            .background(accentColor)
-      )
-      Column(
-        modifier = Modifier.padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    Column(
+      modifier = Modifier.padding(14.dp),
+      verticalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top,
       ) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.Top,
-        ) {
-          Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-              Text(
-                text = client.fullName,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Black,
-                color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-              )
-              if (isLinked) {
-                Surface(
-                  shape = CircleShape,
-                  color = SuccessEmerald.copy(alpha = 0.25f),
-                  border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.8f)),
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Text(
+              text = client.fullName,
+              fontSize = 15.5.sp,
+              fontWeight = FontWeight.ExtraBold,
+              color = if (isLinked) MoonGold else Color.White,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.weight(1f, fill = false),
+            )
+            if (isLinked) {
+              Surface(
+                shape = CircleShape,
+                color = NightIndigoBg,
+                border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.7f)),
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                  Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                  ) {
-                    Icon(
-                      imageVector = Icons.Rounded.CheckCircle,
-                      contentDescription = null,
-                      tint = Color(0xFF6EE7B7),
-                      modifier = Modifier.size(12.dp),
-                    )
-                    Text(
-                      text = "En QR",
-                      color = Color(0xFFA7F3D0),
-                      fontSize = 10.sp,
-                      fontWeight = FontWeight.Bold,
-                    )
-                  }
+                  Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = Color(0xFF6EE7B7),
+                    modifier = Modifier.size(12.dp),
+                  )
+                  Text(
+                    text = "En QR",
+                    color = Color(0xFFA7F3D0),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                  )
                 }
               }
             }
-
-            if (client.formattedDate().isNotBlank()) {
-              Text(
-                text = "Registrado: ${client.formattedDate()}",
-                fontSize = 10.5.sp,
-                color = MutedLavender,
-              )
-            }
           }
 
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
-              onClick = onEdit,
-              modifier = Modifier.testTag("btn_editar_consultante_${client.id}"),
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.Edit,
-                contentDescription = "Editar consultante",
-                tint = MoonGoldWarm,
-                modifier = Modifier.size(20.dp),
-              )
-            }
-            IconButton(
-              onClick = onDelete,
-              modifier = Modifier.testTag("btn_eliminar_consultante_${client.id}"),
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.DeleteOutline,
-                contentDescription = "Eliminar consultante",
-                tint = Color(0xFFFCA5A5),
-                modifier = Modifier.size(20.dp),
-              )
-            }
+          if (client.formattedDate().isNotBlank()) {
+            Text(
+              text = "Registrado: ${client.formattedDate()}",
+              fontSize = 10.5.sp,
+              color = MutedLavender,
+            )
           }
         }
 
-        // Info chips
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          IconButton(
+            onClick = onEdit,
+            modifier = Modifier.testTag("btn_editar_consultante_${client.id}"),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Edit,
+              contentDescription = "Editar consultante",
+              tint = MoonGoldWarm,
+              modifier = Modifier.size(19.dp),
+            )
+          }
+          IconButton(
+            onClick = onDelete,
+            modifier = Modifier.testTag("btn_eliminar_consultante_${client.id}"),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.DeleteOutline,
+              contentDescription = "Eliminar consultante",
+              tint = RecordCoral.copy(alpha = 0.9f),
+              modifier = Modifier.size(19.dp),
+            )
+          }
+        }
+      }
+
+      // Refined contact pills
+      if (client.idNumber.isNotBlank() || client.phone.isNotBlank() || client.email.isNotBlank()) {
         Row(
           modifier =
             Modifier
@@ -508,11 +533,15 @@ private fun ClientRecordCard(
           horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           if (client.idNumber.isNotBlank()) {
-            Surface(shape = CircleShape, color = NightIndigoBg) {
+            Surface(
+              shape = CircleShape,
+              color = NightIndigoBg,
+              border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+            ) {
               Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
               ) {
                 Icon(
                   imageVector = Icons.Rounded.Badge,
@@ -530,11 +559,15 @@ private fun ClientRecordCard(
             }
           }
           if (client.phone.isNotBlank()) {
-            Surface(shape = CircleShape, color = NightIndigoBg) {
+            Surface(
+              shape = CircleShape,
+              color = NightIndigoBg,
+              border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+            ) {
               Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
               ) {
                 Icon(
                   imageVector = Icons.Rounded.Phone,
@@ -552,84 +585,103 @@ private fun ClientRecordCard(
             }
           }
           if (client.email.isNotBlank()) {
-            Surface(shape = CircleShape, color = NightIndigoBg) {
-              Text(
-                text = client.email,
-                color = MutedLavender,
-                fontSize = 11.sp,
+            Surface(
+              shape = CircleShape,
+              color = NightIndigoBg,
+              border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+            ) {
+              Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Email,
+                  contentDescription = null,
+                  tint = MutedLavender,
+                  modifier = Modifier.size(13.dp),
+                )
+                Text(
+                  text = client.email,
+                  color = CreamText,
+                  fontSize = 11.sp,
+                )
+              }
+            }
+          }
+        }
+      }
+
+      if (client.recommendedPlan.isNotBlank() || client.consultationReason.isNotBlank()) {
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(12.dp),
+          color = NightIndigoBg,
+          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+        ) {
+          Column(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+          ) {
+            if (client.recommendedPlan.isNotBlank()) {
+              Text(
+                text = "Plan: ${client.recommendedPlan}",
+                color = MoonGold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+              )
+            }
+            if (client.consultationReason.isNotBlank()) {
+              Text(
+                text = "Objetivo: ${client.consultationReason}",
+                color = CreamText.copy(alpha = 0.88f),
+                fontSize = 11.5.sp,
               )
             }
           }
         }
+      }
 
-        if (client.recommendedPlan.isNotBlank() || client.consultationReason.isNotBlank()) {
-          Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            color = NightIndigoBg,
-            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f)),
-          ) {
-            Column(
-              modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
-              verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-              if (client.recommendedPlan.isNotBlank()) {
-                Text(
-                  text = "✨ Plan: ${client.recommendedPlan}",
-                  color = MoonGold,
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Bold,
-                )
-              }
-              if (client.consultationReason.isNotBlank()) {
-                Text(
-                  text = "Objetivo: ${client.consultationReason}",
-                  color = CreamText.copy(alpha = 0.9f),
-                  fontSize = 11.5.sp,
-                )
-              }
-            }
-          }
-        }
+      if (client.notes.isNotBlank()) {
+        Text(
+          text = "Notas: ${client.notes}",
+          fontSize = 11.5.sp,
+          color = MutedLavender,
+          lineHeight = 16.sp,
+          maxLines = 3,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
 
-        if (client.notes.isNotBlank()) {
-          Text(
-            text = "Notas: ${client.notes}",
-            fontSize = 11.5.sp,
-            color = MutedLavender,
-            lineHeight = 16.sp,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-
-        Button(
-          onClick = onSendQr,
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .height(48.dp)
-              .testTag("btn_enviar_qr_consultante_${client.id}"),
-          shape = RoundedCornerShape(13.dp),
-          colors =
-            ButtonDefaults.buttonColors(
-              containerColor = HealingGreenDarkEnd,
-              contentColor = Color.White,
-            ),
-        ) {
-          Icon(
-            imageVector = Icons.Rounded.QrCode2,
-            contentDescription = null,
-            modifier = Modifier.size(19.dp),
-          )
-          Spacer(modifier = Modifier.width(6.dp))
-          Text(
-            text = if (isLinked) "Abrir QR de este consultante" else "Enlazar y enviar QR",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-          )
-        }
+      // Sleek outlined QR button instead of repetitive solid green slab
+      OutlinedButton(
+        onClick = onSendQr,
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .height(48.dp)
+            .testTag("btn_enviar_qr_consultante_${client.id}"),
+        shape = RoundedCornerShape(14.dp),
+        border =
+          BorderStroke(
+            width = 1.2.dp,
+            color = if (isLinked) SuccessEmerald else MoonAmber.copy(alpha = 0.65f),
+          ),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.QrCode2,
+          contentDescription = null,
+          tint = if (isLinked) Color(0xFF6EE7B7) else MoonGold,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+          text = if (isLinked) "Abrir QR de este consultante" else "Enlazar y enviar QR",
+          color = if (isLinked) Color(0xFFA7F3D0) else MoonGold,
+          fontSize = 12.5.sp,
+          fontWeight = FontWeight.Bold,
+        )
       }
     }
   }
@@ -668,8 +720,9 @@ private fun ClientFormDialog(
     textContentColor = Color.White,
     title = {
       Text(
-        text = if (initialClient == null) "📋 Registrar consultante" else "✏️ Editar consultante",
+        text = if (initialClient == null) "Registrar consultante" else "Editar consultante",
         fontWeight = FontWeight.Black,
+        fontSize = 18.sp,
       )
     },
     text = {
@@ -683,6 +736,7 @@ private fun ClientFormDialog(
           label = { Text("Nombre completo *") },
           placeholder = { Text("Ej. María Pérez") },
           singleLine = true,
+          shape = RoundedCornerShape(12.dp),
           colors = clientFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("input_consultante_nombre"),
         )
@@ -692,6 +746,7 @@ private fun ClientFormDialog(
           label = { Text("Cédula / Documento") },
           placeholder = { Text("Ej. 1712345678") },
           singleLine = true,
+          shape = RoundedCornerShape(12.dp),
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
           colors = clientFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("input_consultante_cedula"),
@@ -702,6 +757,7 @@ private fun ClientFormDialog(
           label = { Text("Teléfono / WhatsApp") },
           placeholder = { Text("Ej. +593991234567") },
           singleLine = true,
+          shape = RoundedCornerShape(12.dp),
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
           colors = clientFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("input_consultante_telefono"),
@@ -712,6 +768,7 @@ private fun ClientFormDialog(
           label = { Text("Correo electrónico (opcional)") },
           placeholder = { Text("Ej. maria@correo.com") },
           singleLine = true,
+          shape = RoundedCornerShape(12.dp),
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
           colors = clientFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("input_consultante_correo"),
@@ -722,6 +779,7 @@ private fun ClientFormDialog(
           label = { Text("Motivo de consulta / Objetivo") },
           placeholder = { Text("Ej. Insomnio, estrés laboral, calma...") },
           singleLine = true,
+          shape = RoundedCornerShape(12.dp),
           colors = clientFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("input_consultante_objetivo"),
         )
@@ -731,6 +789,7 @@ private fun ClientFormDialog(
           label = { Text("Tratamiento o frecuencia recomendada") },
           placeholder = { Text("Ej. Sueño Profundo / 528 Hz") },
           singleLine = true,
+          shape = RoundedCornerShape(12.dp),
           colors = clientFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("input_consultante_plan"),
         )
@@ -740,25 +799,11 @@ private fun ClientFormDialog(
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           ClientPlanSuggestions.options.forEach { option ->
-            val selected = plan == option
-            Surface(
-              modifier =
-                Modifier
-                  .minimumInteractiveComponentSize()
-                  .clip(CircleShape)
-                  .clickable { plan = option },
-              shape = CircleShape,
-              color = if (selected) MoonGold else NightIndigoBg,
-              border = BorderStroke(1.dp, if (selected) MoonGold else Color.White.copy(alpha = 0.2f)),
-            ) {
-              Text(
-                text = option,
-                color = if (selected) DeepNightCard else CreamText,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-              )
-            }
+            TutaOptionPill(
+              label = option,
+              selected = plan == option,
+              onClick = { plan = option },
+            )
           }
         }
 
@@ -769,6 +814,7 @@ private fun ClientFormDialog(
           placeholder = { Text("Ej. Usar luz baja, audífonos suaves...") },
           minLines = 2,
           maxLines = 4,
+          shape = RoundedCornerShape(12.dp),
           colors = clientFieldColors(),
           modifier = Modifier.fillMaxWidth().testTag("input_consultante_notas"),
         )
@@ -778,7 +824,8 @@ private fun ClientFormDialog(
       Button(
         onClick = { onSave(fullName, idNumber, phone, email, reason, plan, notes) },
         enabled = fullName.isNotBlank(),
-        colors = ButtonDefaults.buttonColors(containerColor = ClientAccent),
+        colors = ButtonDefaults.buttonColors(containerColor = HealingGreenDarkEnd),
+        shape = RoundedCornerShape(12.dp),
         modifier = Modifier.testTag("btn_guardar_consultante"),
       ) {
         Text("Guardar", color = Color.White, fontWeight = FontWeight.Bold)
@@ -787,6 +834,7 @@ private fun ClientFormDialog(
     dismissButton = {
       OutlinedButton(
         onClick = onDismiss,
+        shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.5f)),
       ) {
         Text("Cancelar", color = MoonGoldWarm)
@@ -800,6 +848,8 @@ private fun clientFieldColors() =
   OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color.White,
     unfocusedTextColor = Color.White,
+    focusedContainerColor = NightIndigoBg,
+    unfocusedContainerColor = NightIndigoBg,
     focusedBorderColor = MoonGold,
     unfocusedBorderColor = MoonAmber.copy(alpha = 0.35f),
     focusedLabelColor = MoonGold,
