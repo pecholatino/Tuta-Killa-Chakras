@@ -8,9 +8,9 @@ import java.util.zip.Inflater
 import org.json.JSONObject
 
 enum class RecommendedProgramType {
-  TUTA_KILLA,
-  VITAL_HARMONY,
   CHAKRA,
+  VITAL_HARMONY,
+  TUTA_KILLA,
 }
 
 enum class PrescriptionSourceTab(val label: String) {
@@ -172,7 +172,7 @@ object PatientPrescriptionCodec {
     val json = toJson(prescription).toString().toByteArray(Charsets.UTF_8)
     val compressed = deflate(json)
     val payloadB64 = encodeBase64Url(compressed)
-    val sig = LicenseCrypto.hmacHex("ICRX1|$payloadB64").take(12).uppercase()
+    val sig = LicenseCrypto.hmacHexIcrx("ICRX1|$payloadB64").take(12).uppercase()
     return "$PREFIX$payloadB64.$sig"
   }
 
@@ -185,7 +185,7 @@ object PatientPrescriptionCodec {
 
     val payloadB64 = body.substring(0, dotIdx)
     val sig = body.substring(dotIdx + 1).uppercase()
-    val expectedSig = LicenseCrypto.hmacHex("ICRX1|$payloadB64").take(12).uppercase()
+    val expectedSig = LicenseCrypto.hmacHexIcrx("ICRX1|$payloadB64").take(12).uppercase()
     if (!constantTimeEquals(sig, expectedSig)) {
       return DecodeOutcome.TamperedOrWrongKey
     }
@@ -227,7 +227,6 @@ object PatientPrescriptionCodec {
       put("ti", p.title.take(48))
       put("pt", p.programType.ordinal)
       put("fid", p.frequencyId)
-      if (p.customCarrierHz >= 40.0) put("chz", p.customCarrierHz)
       put("vj", p.vitalJourneyMode.ordinal)
       put("tk", p.tutaKillaSession.ordinal)
       put("as", p.audioStyle.ordinal)

@@ -67,6 +67,9 @@ object LicenseCrypto {
   private const val IC_SECRET_KEY = "OmarIntiChakras#2026!SolSolfeggio\$EC593"
   private const val IC_TAG_DOMAIN = "IC1"
 
+  // Dedicated secret key exclusively for ICRX1: patient prescription QR codes (Inti Usuario)
+  private const val ICRX_SECRET_KEY = "OmarIntiChakras#2026!SolSolfeggio\$EC593"
+
   fun normalizeDeviceCode(raw: String): String {
     val clean = raw.uppercase().filter { it in ALPHABET }
     return if (clean.length == 8) {
@@ -248,6 +251,17 @@ object LicenseCrypto {
   fun hmacHex(message: String): String {
     val mac = Mac.getInstance("HmacSHA256")
     mac.init(SecretKeySpec(SECRET_KEY.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+    val digest = mac.doFinal(message.toByteArray(Charsets.UTF_8))
+    return digest.joinToString("") { "%02x".format(it) }
+  }
+
+  /**
+   * Dedicated HMAC-SHA256 helper exclusively for ICRX1: prescription tokens verified by Inti Usuario.
+   * Keeps [hmacHex] / [SECRET_KEY] untouched for TKP1 licenses and internal state integrity.
+   */
+  fun hmacHexIcrx(message: String): String {
+    val mac = Mac.getInstance("HmacSHA256")
+    mac.init(SecretKeySpec(ICRX_SECRET_KEY.toByteArray(Charsets.UTF_8), "HmacSHA256"))
     val digest = mac.doFinal(message.toByteArray(Charsets.UTF_8))
     return digest.joinToString("") { "%02x".format(it) }
   }
