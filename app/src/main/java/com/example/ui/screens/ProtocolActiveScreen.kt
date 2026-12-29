@@ -166,10 +166,14 @@ fun ProtocolSessionScreen(
     val flashProgress = rememberSelectionFlash("protocol_wizard_flash")
     val wizardSteps = remember { listOf("1. Descripción y tiempo", "2. Resumen") }
     val audioSpecLabel =
-      when (config.soundMode) {
-        SoundMode.PURE_TONE -> "${formatHz(config.carrierHz)} Hz · Puro"
-        SoundMode.BINAURAL -> "${formatHz(config.carrierHz)} Hz · Binaural ${formatHz(config.beatHz)} Hz"
-        SoundMode.EIGHT_D -> "${formatHz(config.carrierHz)} Hz · 8D ${config.orbitSpeed.label}"
+      if (config.multiPhaseSteps.size >= 2) {
+        "${config.multiPhaseSteps.size} fases independientes (${config.durationMinutes} min)"
+      } else {
+        when (config.soundMode) {
+          SoundMode.PURE_TONE -> "${formatHz(config.carrierHz)} Hz · Puro"
+          SoundMode.BINAURAL -> "${formatHz(config.carrierHz)} Hz · Binaural ${formatHz(config.beatHz)} Hz"
+          SoundMode.EIGHT_D -> "${formatHz(config.carrierHz)} Hz · 8D ${config.orbitSpeed.label}"
+        }
       }
     val voiceStatusLabel =
       when {
@@ -297,6 +301,53 @@ fun ProtocolSessionScreen(
                       color = MutedLavender,
                       modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                     )
+                  }
+                }
+              }
+            }
+
+            if (config.multiPhaseSteps.size >= 2) {
+              TutaSectionCard(title = "🎼 Secuencia multifase (${config.multiPhaseSteps.size} etapas)") {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                  config.multiPhaseSteps.forEachIndexed { idx, phase ->
+                    Surface(
+                      modifier = Modifier.fillMaxWidth(),
+                      shape = RoundedCornerShape(10.dp),
+                      color = NightIndigoBg,
+                      border = BorderStroke(1.dp, phase.lightColor.copy(alpha = 0.5f)),
+                    ) {
+                      Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                      ) {
+                        Box(
+                          modifier = Modifier.size(10.dp).clip(CircleShape).background(phase.lightColor),
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                          Text(
+                            text = "${idx + 1}. ${phase.phaseTitle} · ${phase.durationMinutes} min",
+                            color = MoonGold,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                          )
+                          Text(
+                            text = phase.soundSpecLabel(),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                          )
+                          if (phase.purpose.isNotBlank()) {
+                            Text(
+                              text = phase.purpose,
+                              color = MutedLavender,
+                              fontSize = 10.5.sp,
+                              lineHeight = 14.sp,
+                            )
+                          }
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -755,6 +806,38 @@ fun ProtocolSessionScreen(
               }
             }
           }
+          if (config.journeySteps.isEmpty() && config.multiPhaseSteps.size >= 2) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+              text = "Fase ${state.multiPhaseStepIndex + 1} / ${config.multiPhaseSteps.size} · ${state.activePhaseStep?.phaseTitle.orEmpty()}",
+              fontSize = 11.sp,
+              fontWeight = FontWeight.Bold,
+              color = textColor.copy(alpha = 0.92f),
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              config.multiPhaseSteps.forEachIndexed { idx, step ->
+                val isCurrent = idx == state.multiPhaseStepIndex
+                val isDone = idx < state.multiPhaseStepIndex
+                Box(
+                  modifier =
+                    Modifier
+                      .size(if (isCurrent) 11.dp else 7.dp)
+                      .clip(CircleShape)
+                      .background(
+                        when {
+                          isCurrent -> step.lightColor
+                          isDone -> step.lightColor.copy(alpha = 0.55f)
+                          else -> textColor.copy(alpha = 0.25f)
+                        }
+                      )
+                )
+              }
+            }
+          }
         }
       }
 
@@ -833,6 +916,18 @@ fun ProtocolSessionScreen(
             fontWeight = FontWeight.Bold,
             color = textColor,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+          )
+        }
+
+        if (!state.activePhaseStep?.breathGuide.isNullOrBlank()) {
+          Spacer(modifier = Modifier.height(8.dp))
+          Text(
+            text = "🌬️ ${state.activePhaseStep?.breathGuide.orEmpty()}",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = textColor.copy(alpha = 0.85f),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 310.dp),
           )
         }
 

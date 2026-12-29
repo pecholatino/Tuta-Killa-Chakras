@@ -23,6 +23,7 @@ import com.example.model.QuickTabKind
 import com.example.model.SessionType
 import com.example.model.SolfeggioCatalog
 import com.example.model.SoundMode
+import com.example.model.TherapyPhaseStep
 import com.example.model.TreatmentProtocol
 import com.example.model.TutaKillaAffirmations
 import com.example.model.formatHz
@@ -61,6 +62,8 @@ data class ProtocolActiveUiState(
   val isVoicePreviewing: Boolean = false,
   val journeyStepIndex: Int = 0,
   val activeJourneyFrequency: ChakraFrequency? = null,
+  val multiPhaseStepIndex: Int = 0,
+  val activePhaseStep: TherapyPhaseStep? = null,
 )
 
 data class CustomGeneratorState(
@@ -405,6 +408,7 @@ class ProtocolSessionViewModel(application: Application) : AndroidViewModel(appl
         guideNote = protocol.consultantGuide,
         protocolId = presetId,
         secondaryLightColorHex = protocol.secondaryLightColor?.let { colorToHex(it) },
+        multiPhaseSteps = protocol.multiPhaseSteps,
       )
     val updated = presetRepository.savePreset(preset)
     _customState.update {
@@ -438,6 +442,7 @@ class ProtocolSessionViewModel(application: Application) : AndroidViewModel(appl
         guideNote = cfg.guideNote,
         protocolId = cfg.protocolId,
         secondaryLightColorHex = cfg.secondaryLightColor?.let { colorToHex(it) },
+        multiPhaseSteps = cfg.multiPhaseSteps,
       )
     val updated = presetRepository.savePreset(preset)
     _customState.update {
@@ -454,10 +459,15 @@ class ProtocolSessionViewModel(application: Application) : AndroidViewModel(appl
     val secondaryColor = preset.secondaryLightColorHex?.let { parseHexColor(it, primaryColor) }
     val hzText = formatHz(preset.carrierHz.coerceIn(80.0, 1200.0))
     val specLabel =
-      when (preset.soundMode) {
-        SoundMode.PURE_TONE -> "$hzText Hz · Tono Puro Solfeggio"
-        SoundMode.BINAURAL -> "$hzText Hz · Binaural ${formatHz(preset.beatHz)} Hz"
-        SoundMode.EIGHT_D -> "$hzText Hz · 8D ${preset.orbitSpeed.label}"
+      if (preset.multiPhaseSteps.size >= 2) {
+        val totalMin = preset.multiPhaseSteps.sumOf { it.durationMinutes.coerceAtLeast(1) }
+        "${preset.multiPhaseSteps.size} fases · $totalMin min (modos independientes)"
+      } else {
+        when (preset.soundMode) {
+          SoundMode.PURE_TONE -> "$hzText Hz · Tono Puro Solfeggio"
+          SoundMode.BINAURAL -> "$hzText Hz · Binaural ${formatHz(preset.beatHz)} Hz"
+          SoundMode.EIGHT_D -> "$hzText Hz · 8D ${preset.orbitSpeed.label}"
+        }
       }
     val hasProtoVoice = audioRepository.hasProtocolVoice(preset.protocolId)
     val config =
@@ -482,6 +492,7 @@ class ProtocolSessionViewModel(application: Application) : AndroidViewModel(appl
             "Respiro lento y permito que esta vibración me acompañe en calma y bienestar."
           },
         guideNote = preset.guideNote.ifBlank { preset.soundMode.badgeText },
+        multiPhaseSteps = preset.multiPhaseSteps,
       )
     _sessionState.value =
       ProtocolActiveUiState(
@@ -497,6 +508,7 @@ class ProtocolSessionViewModel(application: Application) : AndroidViewModel(appl
         isDarkText = shouldUseDarkText(config.lightColor),
         lightEnvelope = 1.0,
         hasProtocolVoice = hasProtoVoice,
+        activePhaseStep = config.multiPhaseSteps.firstOrNull(),
       )
   }
 
@@ -601,21 +613,30 @@ class ProtocolSessionViewModel(application: Application) : AndroidViewModel(appl
         useRecordedVoice = hasProtoVoice,
         affirmationText = protocol.mantra,
         guideNote = protocol.consultantGuide,
+        multiPhaseSteps = protocol.multiPhaseSteps,
       )
+    val totalMin =
+      if (protocol.multiPhaseSteps.size >= 2) {
+        protocol.multiPhaseSteps.sumOf { it.durationMinutes.coerceAtLeast(1) }.coerceIn(4, 60)
+      } else {
+        config.durationMinutes
+      }
+    val adjustedCfg = config.copy(durationMinutes = totalMin)
     _sessionState.value =
       ProtocolActiveUiState(
         isLoaded = true,
         isRunning = false,
         isPaused = false,
-        config = config,
-        totalSeconds = config.durationMinutes * 60,
-        remainingSeconds = config.durationMinutes * 60,
+        config = adjustedCfg,
+        totalSeconds = totalMin * 60,
+        remainingSeconds = totalMin * 60,
         phaseLabel = "Listo para iniciar",
-        backgroundColor = config.lightColor,
-        secondaryGlowColor = config.secondaryLightColor ?: config.lightColor,
-        isDarkText = shouldUseDarkText(config.lightColor),
+        backgroundColor = adjustedCfg.lightColor,
+        secondaryGlowColor = adjustedCfg.secondaryLightColor ?: adjustedCfg.lightColor,
+        isDarkText = shouldUseDarkText(adjustedCfg.lightColor),
         lightEnvelope = 1.0,
         hasProtocolVoice = hasProtoVoice,
+        activePhaseStep = adjustedCfg.multiPhaseSteps.firstOrNull(),
       )
   }
 
@@ -647,12 +668,60 @@ class ProtocolSessionViewModel(application: Application) : AndroidViewModel(appl
     _sessionState.update { st ->
       val cfg = st.config ?: return@update st
       val safeMin = minutes.coerceIn(5, 60)
+      val rescaledPhases =
+        if (cfg.multiPhaseSteps.size >= 2) {
+          rescaleMultiPhaseDurations(cfg.multiPhaseSteps, safeMin)
+        } else {
+          cfg.multiPhaseSteps
+        }
+      val newTotalMin =
+        if (rescaledPhases.size >= 2) rescaledPhases.sumOf { it.durationMinutes } else safeMin
+      val updatedSub =
+        if (rescaledPhases.size >= 2) {
+          "${rescaledPhases.size} fases · $newTotalMin min (modos independientes)"
+        } else {
+          cfg.subtitle
+        }
       st.copy(
-        config = cfg.copy(durationMinutes = safeMin),
-        totalSeconds = safeMin * 60,
-        remainingSeconds = safeMin * 60,
+        config = cfg.copy(
+          durationMinutes = newTotalMin,
+          subtitle = updatedSub,
+          multiPhaseSteps = rescaledPhases,
+        ),
+        totalSeconds = newTotalMin * 60,
+        remainingSeconds = newTotalMin * 60,
+        activePhaseStep = rescaledPhases.firstOrNull(),
       )
     }
+  }
+
+  private fun rescaleMultiPhaseDurations(
+    steps: List<TherapyPhaseStep>,
+    targetTotalMinutes: Int,
+  ): List<TherapyPhaseStep> {
+    if (steps.isEmpty()) return steps
+    val safeTarget = targetTotalMinutes.coerceAtLeast(steps.size)
+    val baseSum = steps.sumOf { it.durationMinutes.coerceAtLeast(1) }.coerceAtLeast(steps.size)
+    val rawScaled =
+      steps.map { step ->
+        ((step.durationMinutes.coerceAtLeast(1).toDouble() / baseSum.toDouble()) * safeTarget)
+          .roundToInt()
+          .coerceAtLeast(1)
+      }.toMutableList()
+    var diff = safeTarget - rawScaled.sum()
+    var idx = if (steps.size >= 3) 1 else 0
+    while (diff != 0) {
+      if (diff > 0) {
+        rawScaled[idx % rawScaled.size] += 1
+        diff -= 1
+      } else if (rawScaled[idx % rawScaled.size] > 1) {
+        rawScaled[idx % rawScaled.size] -= 1
+        diff += 1
+      }
+      idx += 1
+      if (idx > 120) break
+    }
+    return steps.mapIndexed { i, step -> step.copy(durationMinutes = rawScaled[i]) }
   }
 
   fun updateLoadedVoiceToggle(enabled: Boolean) {
@@ -755,28 +824,44 @@ class ProtocolSessionViewModel(application: Application) : AndroidViewModel(appl
     stopAll()
     val journey = config.journeySteps
     val isJourney = journey.isNotEmpty()
+    val multiPhases = config.multiPhaseSteps
+    val isMultiPhase = !isJourney && multiPhases.size >= 2
     val totalSecs =
-      if (isJourney) {
-        (journey.size * config.minutesPerStep.coerceIn(1, 30) * 60)
-      } else {
-        config.durationMinutes.coerceIn(1, 60) * 60
+      when {
+        isJourney -> (journey.size * config.minutesPerStep.coerceIn(1, 30) * 60)
+        isMultiPhase -> multiPhases.sumOf { it.durationMinutes.coerceIn(1, 30) * 60 }
+        else -> config.durationMinutes.coerceIn(1, 60) * 60
       }
     isClosingSession = false
     lightEnvelope = 0.0
 
     val firstStep = journey.firstOrNull()
-    val initialCarrierHz = firstStep?.hz?.toDouble() ?: config.carrierHz
-    val initialLightColor = firstStep?.color ?: config.lightColor
+    val firstPhase = if (isMultiPhase) multiPhases.firstOrNull() else null
+    val initialCarrierHz = firstStep?.hz?.toDouble() ?: firstPhase?.carrierHz ?: config.carrierHz
+    val initialLightColor = firstStep?.color ?: firstPhase?.lightColor ?: config.lightColor
     val effectiveConfig =
-      if (firstStep != null) {
-        config.copy(
-          carrierHz = initialCarrierHz,
-          lightColor = initialLightColor,
-          secondaryLightColor = null,
-          affirmationText = firstStep.defaultMantraText,
-        )
-      } else {
-        config
+      when {
+        firstStep != null ->
+          config.copy(
+            carrierHz = initialCarrierHz,
+            lightColor = initialLightColor,
+            secondaryLightColor = null,
+            affirmationText = firstStep.defaultMantraText,
+          )
+        firstPhase != null ->
+          config.copy(
+            carrierHz = firstPhase.carrierHz,
+            soundMode = firstPhase.soundMode,
+            beatHz = firstPhase.beatHz,
+            orbitSpeed = firstPhase.orbitSpeed,
+            lightColor = firstPhase.lightColor,
+            secondaryLightColor = null,
+            lightColorHex = firstPhase.lightColorHex,
+            lightColorName = firstPhase.lightColorName,
+            affirmationText = firstPhase.mantra.ifBlank { config.affirmationText },
+            subtitle = "Fase 1/${multiPhases.size} · ${firstPhase.phaseTitle} · ${firstPhase.soundSpecLabel()}",
+          )
+        else -> config
       }
 
     val musicFile = config.musicFilePath?.let { File(it) }?.takeIf { it.exists() && it.length() > 0L }
@@ -799,6 +884,8 @@ class ProtocolSessionViewModel(application: Application) : AndroidViewModel(appl
         orbitProgress = 0f,
         journeyStepIndex = 0,
         activeJourneyFrequency = firstStep,
+        multiPhaseStepIndex = 0,
+        activePhaseStep = firstPhase,
       )
 
     startLightLoop(effectiveConfig)
@@ -852,10 +939,10 @@ class ProtocolSessionViewModel(application: Application) : AndroidViewModel(appl
         soundEngine.start(
           initialParams =
             SoundEngineParams(
-              carrierHz = initialCarrierHz,
-              mode = config.soundMode,
-              beatHz = config.beatHz,
-              orbitSpeed = config.orbitSpeed,
+              carrierHz = effectiveConfig.carrierHz,
+              mode = effectiveConfig.soundMode,
+              beatHz = effectiveConfig.beatHz,
+              orbitSpeed = effectiveConfig.orbitSpeed,
             ),
           initialGain = 0.0,
         )
@@ -988,6 +1075,71 @@ class ProtocolSessionViewModel(application: Application) : AndroidViewModel(appl
               continue
             }
           }
+          val multiPhases = config.multiPhaseSteps
+          if (journey.isEmpty() && multiPhases.size >= 2) {
+            val elapsedSec = (st.totalSeconds - nextRemaining).coerceAtLeast(0)
+            var cumulative = 0
+            var nextPhaseIdx = multiPhases.lastIndex
+            for (i in multiPhases.indices) {
+              cumulative += multiPhases[i].durationMinutes.coerceIn(1, 30) * 60
+              if (elapsedSec < cumulative) {
+                nextPhaseIdx = i
+                break
+              }
+            }
+            if (nextPhaseIdx != st.multiPhaseStepIndex) {
+              val nextPhase = multiPhases[nextPhaseIdx]
+              val updatedCfg =
+                (st.config ?: config).copy(
+                  carrierHz = nextPhase.carrierHz,
+                  soundMode = nextPhase.soundMode,
+                  beatHz = nextPhase.beatHz,
+                  orbitSpeed = nextPhase.orbitSpeed,
+                  lightColor = nextPhase.lightColor,
+                  secondaryLightColor = null,
+                  lightColorHex = nextPhase.lightColorHex,
+                  lightColorName = nextPhase.lightColorName,
+                  affirmationText = nextPhase.mantra.ifBlank { (st.config ?: config).affirmationText },
+                  subtitle = "Fase ${nextPhaseIdx + 1}/${multiPhases.size} · ${nextPhase.phaseTitle} · ${nextPhase.soundSpecLabel()}",
+                )
+              _sessionState.update {
+                it.copy(
+                  remainingSeconds = nextRemaining,
+                  multiPhaseStepIndex = nextPhaseIdx,
+                  activePhaseStep = nextPhase,
+                  config = updatedCfg,
+                  phaseLabel = if (it.isVoiceSpeaking) it.phaseLabel else activePhaseLabel(updatedCfg),
+                )
+              }
+              if (!_sessionState.value.isVoiceSpeaking) {
+                viewModelScope.launch {
+                  soundEngine.fadeOut(480L)
+                  delay(500L)
+                  if (isActive && _sessionState.value.isRunning && !isClosingSession && !_sessionState.value.isVoiceSpeaking) {
+                    soundEngine.updateParams(
+                      SoundEngineParams(
+                        carrierHz = nextPhase.carrierHz,
+                        mode = nextPhase.soundMode,
+                        beatHz = nextPhase.beatHz,
+                        orbitSpeed = nextPhase.orbitSpeed,
+                      )
+                    )
+                    soundEngine.fadeIn(680L)
+                  }
+                }
+              } else {
+                soundEngine.updateParams(
+                  SoundEngineParams(
+                    carrierHz = nextPhase.carrierHz,
+                    mode = nextPhase.soundMode,
+                    beatHz = nextPhase.beatHz,
+                    orbitSpeed = nextPhase.orbitSpeed,
+                  )
+                )
+              }
+              continue
+            }
+          }
           _sessionState.update { it.copy(remainingSeconds = nextRemaining) }
         }
       }
@@ -1006,20 +1158,20 @@ class ProtocolSessionViewModel(application: Application) : AndroidViewModel(appl
             val dt = ((now - lastMs) / 1000.0).coerceIn(0.0, 0.05)
             lastMs = now
             // Gentle breathing modulation for comfort (no harsh strobe on high Hz carriers)
+            val liveCfg = st.config ?: config
             val modFreq =
-              when (config.soundMode) {
+              when (liveCfg.soundMode) {
                 SoundMode.PURE_TONE -> 0.12 // Calm slow breath ~8s cycle
-                SoundMode.BINAURAL -> (config.beatHz * 0.08).coerceIn(0.14, 0.45)
-                SoundMode.EIGHT_D -> 1.0 / config.orbitSpeed.seconds
+                SoundMode.BINAURAL -> (liveCfg.beatHz * 0.08).coerceIn(0.14, 0.45)
+                SoundMode.EIGHT_D -> 1.0 / liveCfg.orbitSpeed.seconds
               }
             breathPhase = (breathPhase + dt * modFreq * 2.0 * PI) % (2.0 * PI)
             val pulse = 0.5 + 0.5 * sinSafe(breathPhase)
-            val maxBrightness = if (config.isSoftDarkLight) 0.45 else 0.92
-            val minBrightness = if (config.isSoftDarkLight) 0.22 else 0.62
+            val maxBrightness = if (liveCfg.isSoftDarkLight) 0.45 else 0.92
+            val minBrightness = if (liveCfg.isSoftDarkLight) 0.22 else 0.62
             val env = lightEnvelope.coerceIn(0.0, 1.0)
             val brightness = ((minBrightness + (maxBrightness - minBrightness) * pulse) * env).toFloat()
 
-            val liveCfg = st.config ?: config
             val base = liveCfg.lightColor
             val secondary = liveCfg.secondaryLightColor ?: base
             val bgColor =
@@ -1038,7 +1190,7 @@ class ProtocolSessionViewModel(application: Application) : AndroidViewModel(appl
               )
 
             val orbitNorm =
-              if (config.soundMode == SoundMode.EIGHT_D) {
+              if (liveCfg.soundMode == SoundMode.EIGHT_D) {
                 soundEngine.orbitProgressNormalized().toFloat()
               } else {
                 (breathPhase / (2.0 * PI)).toFloat()

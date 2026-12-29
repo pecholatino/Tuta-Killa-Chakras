@@ -31,12 +31,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -67,12 +70,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.AiResponseSource
 import com.example.model.ChatMessage
 import com.example.model.CustomFrequencyPreset
 import com.example.model.MessageSender
 import com.example.model.TherapeuticAiAssistant
 import com.example.model.TreatmentProtocol
 import com.example.model.formatHz
+import com.example.ui.TherapeuticAiUiState
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
@@ -87,8 +92,13 @@ import com.example.ui.theme.SuccessEmerald
 
 @Composable
 fun AsistenteTerapeuticoScreen(
+  aiState: TherapeuticAiUiState,
   savedTreatments: List<CustomFrequencyPreset> = emptyList(),
   feedbackMessage: String? = null,
+  onSendQuery: (String) -> Unit,
+  onToggleCloudMode: (Boolean) -> Unit,
+  onRetryLastOffline: (String) -> Unit,
+  onDismissError: () -> Unit,
   onBack: () -> Unit,
   onLoadProtocolAndRecord: (TreatmentProtocol, String) -> Unit,
   onSaveAiTreatment: (TreatmentProtocol, String, String) -> Unit = { _, _, _ -> },
@@ -97,9 +107,6 @@ fun AsistenteTerapeuticoScreen(
 ) {
   BackHandler { onBack() }
 
-  var messages by remember {
-    mutableStateOf(listOf(TherapeuticAiAssistant.getInitialGreeting()))
-  }
   var inputText by remember { mutableStateOf("") }
   val listState = rememberLazyListState()
 
@@ -107,31 +114,22 @@ fun AsistenteTerapeuticoScreen(
   var saveNameInput by remember { mutableStateOf("") }
   var showSavedDialog by remember { mutableStateOf(false) }
 
-  LaunchedEffect(messages.size) {
-    if (messages.isNotEmpty()) {
-      listState.animateScrollToItem(messages.size - 1)
+  LaunchedEffect(aiState.messages.size, aiState.isLoading) {
+    val totalItems = aiState.messages.size + (if (aiState.isLoading) 1 else 0)
+    if (totalItems > 0) {
+      listState.animateScrollToItem(totalItems - 1)
     }
   }
 
   fun sendMessage(textToSend: String) {
-    if (textToSend.isBlank()) return
-    val userMsg = ChatMessage(
-      id = "user_${System.currentTimeMillis()}",
-      sender = MessageSender.USER,
-      text = textToSend.trim(),
-    )
-    messages = messages + userMsg
+    if (textToSend.isBlank() || aiState.isLoading) return
+    val clean = textToSend.trim()
     inputText = ""
-
-    val aiMsg = TherapeuticAiAssistant.processUserQuery(userMsg.text)
-    messages = messages + aiMsg
+    onSendQuery(clean)
   }
 
   Box(
-    modifier =
-      Modifier
-        .fillMaxSize()
-        .background(NightIndigoBg)
+    modifier = Modifier.fillMaxSize().background(NightIndigoBg)
   ) {
     Column(
       modifier =
@@ -170,7 +168,7 @@ fun AsistenteTerapeuticoScreen(
               overflow = TextOverflow.Ellipsis,
             )
             Text(
-              text = "Naturopatía y Solfeggio • 100% Offline",
+              text = if (aiState.useCloudAi) "Híbrido · Gemini + Multifase Offline" else "Solo Motor Multifase Offline",
               fontSize = 11.sp,
               color = CreamText.copy(alpha = 0.85f),
               maxLines = 1,
@@ -214,6 +212,80 @@ fun AsistenteTerapeuticoScreen(
         }
       }
 
+      // Mode selector pills (Hybrid Gemini vs Offline-only)
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Surface(
+          modifier =
+            Modifier
+              .weight(1f)
+              .minimumInteractiveComponentSize()
+              .clip(RoundedCornerShape(12.dp))
+              .clickable { onToggleCloudMode(true) }
+              .testTag("btn_ai_mode_cloud"),
+          shape = RoundedCornerShape(12.dp),
+          color = if (aiState.useCloudAi) Color(0xFF4C1D95) else DeepNightCard,
+          border = BorderStroke(1.dp, if (aiState.useCloudAi) Color(0xFFC4B5FD) else Color.White.copy(alpha = 0.16f)),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Cloud,
+              contentDescription = null,
+              tint = if (aiState.useCloudAi) MoonGold else MutedLavender,
+              modifier = Modifier.size(15.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+              text = "IA Híbrida (Gemini)",
+              fontSize = 11.5.sp,
+              fontWeight = FontWeight.Bold,
+              color = if (aiState.useCloudAi) Color.White else MutedLavender,
+              maxLines = 1,
+            )
+          }
+        }
+
+        Surface(
+          modifier =
+            Modifier
+              .weight(1f)
+              .minimumInteractiveComponentSize()
+              .clip(RoundedCornerShape(12.dp))
+              .clickable { onToggleCloudMode(false) }
+              .testTag("btn_ai_mode_offline"),
+          shape = RoundedCornerShape(12.dp),
+          color = if (!aiState.useCloudAi) Color(0xFF0F766E).copy(alpha = 0.45f) else DeepNightCard,
+          border = BorderStroke(1.dp, if (!aiState.useCloudAi) Color(0xFF5EEAD4) else Color.White.copy(alpha = 0.16f)),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.CloudOff,
+              contentDescription = null,
+              tint = if (!aiState.useCloudAi) Color(0xFF99F6E4) else MutedLavender,
+              modifier = Modifier.size(15.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+              text = "Solo Offline",
+              fontSize = 11.5.sp,
+              fontWeight = FontWeight.Bold,
+              color = if (!aiState.useCloudAi) Color.White else MutedLavender,
+              maxLines = 1,
+            )
+          }
+        }
+      }
+
       if (!feedbackMessage.isNullOrBlank()) {
         Spacer(modifier = Modifier.height(4.dp))
         Surface(
@@ -232,6 +304,62 @@ fun AsistenteTerapeuticoScreen(
         }
       }
 
+      // Transparent Error Card (surfaces real Firebase AI / App Check / timeout errors cleanly)
+      if (!aiState.errorMessage.isNullOrBlank()) {
+        Spacer(modifier = Modifier.height(4.dp))
+        Surface(
+          modifier = Modifier.fillMaxWidth().testTag("ai_error_banner"),
+          shape = RoundedCornerShape(12.dp),
+          color = RecordCoral.copy(alpha = 0.16f),
+          border = BorderStroke(1.dp, RecordCoral.copy(alpha = 0.75f)),
+        ) {
+          Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Text(
+              text = "⚠️ Error de Gemini: ${aiState.errorMessage}",
+              color = Color(0xFFFFE4E6),
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold,
+              lineHeight = 16.sp,
+            )
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              aiState.lastFailedQuery?.let { failed ->
+                Button(
+                  onClick = { onRetryLastOffline(failed) },
+                  modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("btn_ai_use_offline_fallback"),
+                  shape = RoundedCornerShape(10.dp),
+                  colors = ButtonDefaults.buttonColors(containerColor = MoonGoldWarm),
+                  contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                  Text(
+                    text = "Usar motor offline",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = NightIndigoBg,
+                  )
+                }
+                OutlinedButton(
+                  onClick = { onSendQuery(failed) },
+                  modifier = Modifier.minimumInteractiveComponentSize().testTag("btn_ai_retry_cloud"),
+                  shape = RoundedCornerShape(10.dp),
+                  border = BorderStroke(1.dp, Color(0xFFFFCDD2)),
+                  contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                  Text(text = "Reintentar", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+              } ?: TextButton(onClick = onDismissError) {
+                Text("Cerrar", color = Color.White, fontSize = 12.sp)
+              }
+            }
+          }
+        }
+      }
+
       Spacer(modifier = Modifier.height(4.dp))
 
       // Quick Suggestions horizontal row
@@ -245,7 +373,7 @@ fun AsistenteTerapeuticoScreen(
               Modifier
                 .minimumInteractiveComponentSize()
                 .clip(RoundedCornerShape(16.dp))
-                .clickable { sendMessage(suggestion) }
+                .clickable(enabled = !aiState.isLoading) { sendMessage(suggestion) }
                 .testTag("chip_suggestion"),
             shape = RoundedCornerShape(16.dp),
             color = DeepNightCard,
@@ -269,7 +397,7 @@ fun AsistenteTerapeuticoScreen(
         modifier = Modifier.weight(1f).fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        items(messages, key = { it.id }) { msg ->
+        items(aiState.messages, key = { it.id }) { msg ->
           ChatBubble(
             message = msg,
             onLoadProtocol = { protocol, mantra ->
@@ -280,6 +408,35 @@ fun AsistenteTerapeuticoScreen(
               saveNameInput = "IA · ${protocol.title.take(26)}"
             },
           )
+        }
+
+        if (aiState.isLoading) {
+          item(key = "ai_loading_card") {
+            Surface(
+              shape = RoundedCornerShape(16.dp),
+              color = DeepNightCard,
+              border = BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.65f)),
+              modifier = Modifier.fillMaxWidth(0.92f).testTag("ai_loading_indicator"),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+              ) {
+                CircularProgressIndicator(
+                  modifier = Modifier.size(20.dp),
+                  strokeWidth = 2.5.dp,
+                  color = MoonGold,
+                )
+                Text(
+                  text = aiState.statusMessage ?: "Analizando consulta y diseñando 4 fases...",
+                  color = CreamText,
+                  fontSize = 13.sp,
+                  fontWeight = FontWeight.Medium,
+                )
+              }
+            }
+          }
         }
       }
 
@@ -294,6 +451,7 @@ fun AsistenteTerapeuticoScreen(
         OutlinedTextField(
           value = inputText,
           onValueChange = { inputText = it },
+          enabled = !aiState.isLoading,
           placeholder = { Text("Escribe tus dolencias o síntomas aquí...", color = CreamText.copy(alpha = 0.5f), fontSize = 13.sp) },
           modifier = Modifier.weight(1f).testTag("input_ai_query"),
           shape = RoundedCornerShape(16.dp),
@@ -313,6 +471,7 @@ fun AsistenteTerapeuticoScreen(
 
         Button(
           onClick = { sendMessage(inputText) },
+          enabled = !aiState.isLoading && inputText.isNotBlank(),
           modifier = Modifier.minimumInteractiveComponentSize().testTag("btn_send_ai"),
           shape = RoundedCornerShape(16.dp),
           colors = ButtonDefaults.buttonColors(containerColor = MoonGoldWarm),
@@ -332,7 +491,7 @@ fun AsistenteTerapeuticoScreen(
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
-            text = "Se guardará la frecuencia, el color de luz y el mantra único para repetirlo cuando quieras.",
+            text = "Se guardará la secuencia multifase, los colores de luz y el mantra único para repetirlo cuando quieras.",
             color = CreamText,
             fontSize = 12.5.sp,
           )
@@ -443,7 +602,7 @@ fun AsistenteTerapeuticoScreen(
                           else Color(0xFF0D9488).copy(alpha = 0.35f),
                       ) {
                         Text(
-                          text = if (preset.isAiTreatment) "IA" else "Hz",
+                          text = if (preset.multiPhaseSteps.size >= 2) "4F" else if (preset.isAiTreatment) "IA" else "Hz",
                           color = Color.White,
                           fontSize = 9.5.sp,
                           fontWeight = FontWeight.Black,
@@ -451,8 +610,14 @@ fun AsistenteTerapeuticoScreen(
                         )
                       }
                     }
+                    val subtitleText =
+                      if (preset.multiPhaseSteps.size >= 2) {
+                        "${preset.multiPhaseSteps.size} fases · ${preset.durationMinutes} min"
+                      } else {
+                        "${formatHz(preset.carrierHz)} Hz · ${preset.soundMode.shortLabel} · ${preset.durationMinutes} min"
+                      }
                     Text(
-                      text = "${formatHz(preset.carrierHz)} Hz · ${preset.soundMode.shortLabel} · ${preset.durationMinutes} min",
+                      text = subtitleText,
                       color = MutedLavender,
                       fontSize = 11.sp,
                     )
@@ -513,13 +678,59 @@ fun ChatBubble(
       ),
       color = if (isUser) SlateCardSurface else DeepNightCard,
       border = BorderStroke(1.dp, if (isUser) MoonGold.copy(alpha = 0.3f) else Color(0xFFA78BFA).copy(alpha = 0.65f)),
-      modifier = Modifier.fillMaxWidth(0.92f),
+      modifier = Modifier.fillMaxWidth(0.94f),
       shadowElevation = 3.dp,
     ) {
       Column(
         modifier = Modifier.padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
+        if (!isUser && message.source != null) {
+          val isCloud = message.source == AiResponseSource.GEMINI_CLOUD
+          Surface(
+            shape = CircleShape,
+            color = if (isCloud) Color(0xFF4C1D95).copy(alpha = 0.7f) else Color(0xFF0F766E).copy(alpha = 0.5f),
+            border = BorderStroke(1.dp, if (isCloud) Color(0xFFC4B5FD).copy(alpha = 0.6f) else Color(0xFF5EEAD4).copy(alpha = 0.6f)),
+          ) {
+            Text(
+              text = if (isCloud) "✨ ${message.source.badgeLabel}" else "⚡ ${message.source.badgeLabel}",
+              color = Color.White,
+              fontSize = 10.sp,
+              fontWeight = FontWeight.Bold,
+              modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+            )
+          }
+        }
+
+        if (!message.safetyAlert.isNullOrBlank()) {
+          Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = RecordCoral.copy(alpha = 0.2f),
+            border = BorderStroke(1.dp, RecordCoral.copy(alpha = 0.85f)),
+            modifier = Modifier.fillMaxWidth().testTag("ai_safety_alert_card"),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalAlignment = Alignment.Top,
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.WarningAmber,
+                contentDescription = "Aviso de seguridad",
+                tint = Color(0xFFFCA5A5),
+                modifier = Modifier.size(18.dp),
+              )
+              Text(
+                text = message.safetyAlert,
+                color = Color(0xFFFFE4E6),
+                fontSize = 11.8.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+              )
+            }
+          }
+        }
+
         val formattedMessage =
           remember(message.id, message.text, message.generatedMantra) {
             formatAiMessageText(message)
@@ -550,8 +761,46 @@ fun ChatBubble(
                 fontWeight = FontWeight.Bold,
                 color = MoonGold,
               )
+
+              if (proto.multiPhaseSteps.size >= 2) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                  proto.multiPhaseSteps.forEachIndexed { idx, phase ->
+                    Surface(
+                      shape = RoundedCornerShape(8.dp),
+                      color = DeepNightCard,
+                      border = BorderStroke(1.dp, phase.lightColor.copy(alpha = 0.45f)),
+                      modifier = Modifier.fillMaxWidth(),
+                    ) {
+                      Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                      ) {
+                        Box(
+                          modifier = Modifier.size(8.dp).clip(CircleShape).background(phase.lightColor),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                          Text(
+                            text = "${idx + 1}. ${phase.phaseTitle} · ${phase.durationMinutes} min",
+                            color = MoonGoldWarm,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                          )
+                          Text(
+                            text = phase.soundSpecLabel(),
+                            color = Color.White,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium,
+                          )
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+
               Text(
-                text = "✨ Carga para grabar tu voz o guárdalo para repetirlo luego",
+                text = "✨ Continúa para revisar el resumen, grabar tu voz o enviarlo por QR",
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
                 color = CreamText.copy(alpha = 0.85f),

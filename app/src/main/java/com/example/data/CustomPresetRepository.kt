@@ -1,9 +1,11 @@
 package com.example.data
 
 import android.content.Context
+import androidx.compose.ui.graphics.Color
 import com.example.model.CustomFrequencyPreset
 import com.example.model.OrbitSpeed
 import com.example.model.SoundMode
+import com.example.model.TherapyPhaseStep
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -41,6 +43,7 @@ class CustomPresetRepository(context: Context) {
           val guideNote = obj.optString("guideNote", "")
           val protocolId = obj.optString("protocolId", "custom_frequency").ifBlank { "custom_frequency" }
           val secondaryHex = obj.optString("secondaryLightColorHex", "").takeIf { it.isNotBlank() }
+          val phases = parsePhases(obj.optJSONArray("multiPhaseSteps"))
           add(
             CustomFrequencyPreset(
               id = id,
@@ -59,11 +62,40 @@ class CustomPresetRepository(context: Context) {
               guideNote = guideNote,
               protocolId = protocolId,
               secondaryLightColorHex = secondaryHex,
+              multiPhaseSteps = phases,
             )
           )
         }
       }
     }.getOrDefault(emptyList())
+  }
+
+  private fun parsePhases(array: JSONArray?): List<TherapyPhaseStep> {
+    if (array == null || array.length() == 0) return emptyList()
+    return buildList {
+      for (i in 0 until array.length()) {
+        val obj = array.optJSONObject(i) ?: continue
+        val hex = obj.optString("lightColorHex", "#40E0D0")
+        val color = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color(0xFF40E0D0))
+        add(
+          TherapyPhaseStep(
+            phaseIndex = obj.optInt("phaseIndex", i),
+            phaseTitle = obj.optString("phaseTitle", "Fase ${i + 1}"),
+            carrierHz = obj.optDouble("carrierHz", 528.0).coerceIn(80.0, 1200.0),
+            soundMode = SoundMode.fromKey(obj.optString("soundMode", SoundMode.PURE_TONE.key)),
+            beatHz = obj.optDouble("beatHz", 7.83).coerceIn(0.5, 40.0),
+            orbitSpeed = OrbitSpeed.fromKey(obj.optString("orbitSpeed", OrbitSpeed.SLOW.key)),
+            durationMinutes = obj.optInt("durationMinutes", 3).coerceIn(1, 20),
+            lightColorHex = hex,
+            lightColorName = obj.optString("lightColorName", "Luz suave"),
+            lightColor = color,
+            purpose = obj.optString("purpose", ""),
+            breathGuide = obj.optString("breathGuide", ""),
+            mantra = obj.optString("mantra", ""),
+          )
+        )
+      }
+    }
   }
 
   fun savePreset(preset: CustomFrequencyPreset): List<CustomFrequencyPreset> {
@@ -102,6 +134,27 @@ class CustomPresetRepository(context: Context) {
           .put("protocolId", p.protocolId)
       if (!p.secondaryLightColorHex.isNullOrBlank()) {
         obj.put("secondaryLightColorHex", p.secondaryLightColorHex)
+      }
+      if (p.multiPhaseSteps.isNotEmpty()) {
+        val phasesArr = JSONArray()
+        p.multiPhaseSteps.forEach { step ->
+          phasesArr.put(
+            JSONObject()
+              .put("phaseIndex", step.phaseIndex)
+              .put("phaseTitle", step.phaseTitle)
+              .put("carrierHz", step.carrierHz)
+              .put("soundMode", step.soundMode.key)
+              .put("beatHz", step.beatHz)
+              .put("orbitSpeed", step.orbitSpeed.key)
+              .put("durationMinutes", step.durationMinutes)
+              .put("lightColorHex", step.lightColorHex)
+              .put("lightColorName", step.lightColorName)
+              .put("purpose", step.purpose)
+              .put("breathGuide", step.breathGuide)
+              .put("mantra", step.mantra)
+          )
+        }
+        obj.put("multiPhaseSteps", phasesArr)
       }
       arr.put(obj)
     }

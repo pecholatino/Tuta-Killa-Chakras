@@ -38,6 +38,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.ai.configureAppCheck
 import com.example.licensing.LicensePlan
 import com.example.model.BinauralWavePreset
 import com.example.model.ChakraAudioStyle
@@ -52,6 +53,7 @@ import com.example.ui.ChakraViewModel
 import com.example.ui.ClientViewModel
 import com.example.ui.ProtocolSessionViewModel
 import com.example.ui.ProtocolVoiceStudioViewModel
+import com.example.ui.TherapeuticAiViewModel
 import com.example.ui.TutaKillaViewModel
 import com.example.ui.components.FloatingBackTab
 import com.example.ui.screens.ActiveSessionScreen
@@ -109,6 +111,8 @@ object TutaKillaRoutes {
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    // Configure Firebase App Check with launch intent before setContent, ViewModels, or Firebase calls.
+    configureAppCheck(this, intent)
     enableEdgeToEdge(
       statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
       navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
@@ -128,6 +132,7 @@ fun TutaKillaApp(
   protocolVoiceViewModel: ProtocolVoiceStudioViewModel = viewModel(),
   chakraViewModel: ChakraViewModel = viewModel(),
   clientViewModel: ClientViewModel = viewModel(),
+  therapeuticAiViewModel: TherapeuticAiViewModel = viewModel(),
 ) {
   val navController = rememberNavController()
   val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -172,6 +177,7 @@ fun TutaKillaApp(
   val clientSearchQuery by clientViewModel.searchQuery.collectAsStateWithLifecycle()
   val recommendedPlanHint by clientViewModel.recommendedPlanHint.collectAsStateWithLifecycle()
   val clientFeedbackBanner by clientViewModel.feedbackBanner.collectAsStateWithLifecycle()
+  val therapeuticAiState by therapeuticAiViewModel.uiState.collectAsStateWithLifecycle()
   var initialLicensePlan by remember { mutableStateOf(LicensePlan.PRO) }
   var patientPlanDraft by remember { mutableStateOf(PatientPlanDraft()) }
 
@@ -313,8 +319,13 @@ fun TutaKillaApp(
         }
       }
       AsistenteTerapeuticoScreen(
+        aiState = therapeuticAiState,
         savedTreatments = customGenState.favorites,
         feedbackMessage = customGenState.feedbackMessage,
+        onSendQuery = { therapeuticAiViewModel.sendQuery(it) },
+        onToggleCloudMode = { therapeuticAiViewModel.setUseCloudAi(it) },
+        onRetryLastOffline = { therapeuticAiViewModel.runOfflineFallbackFor(it) },
+        onDismissError = { therapeuticAiViewModel.dismissError() },
         onBack = { navController.popBackStack() },
         onLoadProtocolAndRecord = { protocol, mantra ->
           viewModel.stopTherapySession()

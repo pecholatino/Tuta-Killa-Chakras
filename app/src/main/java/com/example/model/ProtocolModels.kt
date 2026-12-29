@@ -85,6 +85,34 @@ data class LightColorOption(
   val isSoftDark: Boolean = false,
 )
 
+data class TherapyPhaseStep(
+  val phaseIndex: Int,
+  val phaseTitle: String,
+  val carrierHz: Double,
+  val soundMode: SoundMode,
+  val beatHz: Double = 7.83,
+  val orbitSpeed: OrbitSpeed = OrbitSpeed.SLOW,
+  val durationMinutes: Int,
+  val lightColorHex: String,
+  val lightColorName: String,
+  val lightColor: Color,
+  val purpose: String = "",
+  val breathGuide: String = "",
+  val mantra: String = "",
+) {
+  fun soundSpecLabel(): String {
+    val hzText = formatHz(carrierHz)
+    return when (soundMode) {
+      SoundMode.PURE_TONE -> "$hzText Hz · Tono Puro"
+      SoundMode.BINAURAL -> {
+        val preset = BinauralPreset.matchingOrNull(beatHz)?.label ?: "${formatHz(beatHz)} Hz"
+        "$hzText Hz · Binaural $preset"
+      }
+      SoundMode.EIGHT_D -> "$hzText Hz · 8D ${orbitSpeed.label}"
+    }
+  }
+}
+
 data class TreatmentProtocol(
   val id: String,
   val number: Int,
@@ -105,9 +133,17 @@ data class TreatmentProtocol(
   val lightColor: Color,
   val secondaryLightColor: Color? = null,
   val isClassicSleepShortcut: Boolean = false,
+  val multiPhaseSteps: List<TherapyPhaseStep> = emptyList(),
 ) {
+  val isMultiPhase: Boolean
+    get() = multiPhaseSteps.size >= 2
+
   fun soundSpecLabel(): String {
     if (isClassicSleepShortcut) return "14→2 Hz · Delta progresivo"
+    if (isMultiPhase) {
+      val totalMin = multiPhaseSteps.sumOf { it.durationMinutes.coerceAtLeast(1) }
+      return "${multiPhaseSteps.size} fases · $totalMin min (modos independientes)"
+    }
     val hzText = formatHz(carrierHz)
     return when (soundMode) {
       SoundMode.PURE_TONE -> "$hzText Hz · Tono Puro"
@@ -137,6 +173,7 @@ data class CustomFrequencyPreset(
   val guideNote: String = "",
   val protocolId: String = "custom_frequency",
   val secondaryLightColorHex: String? = null,
+  val multiPhaseSteps: List<TherapyPhaseStep> = emptyList(),
 ) {
   val isAiTreatment: Boolean
     get() = sourceType == "AI"
@@ -162,6 +199,7 @@ data class ProtocolSessionConfig(
   val affirmationText: String = "",
   val guideNote: String = "",
   val journeySteps: List<ChakraFrequency> = emptyList(),
+  val multiPhaseSteps: List<TherapyPhaseStep> = emptyList(),
   val minutesPerStep: Int = 2,
   val musicFilePath: String? = null,
   val voiceFileOverridePath: String? = null,
