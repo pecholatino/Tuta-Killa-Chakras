@@ -42,6 +42,7 @@ import com.example.licensing.LicensePlan
 import com.example.model.PlaybackMode
 import com.example.ui.AudioKind
 import com.example.ui.ChakraViewModel
+import com.example.ui.ClientViewModel
 import com.example.ui.ProtocolSessionViewModel
 import com.example.ui.ProtocolVoiceStudioViewModel
 import com.example.ui.TutaKillaViewModel
@@ -50,6 +51,7 @@ import com.example.ui.screens.ActiveSessionScreen
 import com.example.ui.screens.AsistenteTerapeuticoScreen
 import com.example.ui.screens.ChakraConfigScreen
 import com.example.ui.screens.ChakraExplorerScreen
+import com.example.ui.screens.ClientRegistryScreen
 import com.example.ui.screens.CustomFrequencyScreen
 import com.example.ui.screens.DayDetailRecordingScreen
 import com.example.ui.screens.InfoScreen
@@ -91,6 +93,7 @@ object TutaKillaRoutes {
   const val CHAKRA_CONFIG = "chakra_config"
   const val MANTRA_HUB = "mantra_hub"
   const val MANTRA_STUDIO = "mantra_studio"
+  const val CLIENT_REGISTRY = "client_registry"
 }
 
 class MainActivity : ComponentActivity() {
@@ -114,6 +117,7 @@ fun TutaKillaApp(
   protocolViewModel: ProtocolSessionViewModel = viewModel(),
   protocolVoiceViewModel: ProtocolVoiceStudioViewModel = viewModel(),
   chakraViewModel: ChakraViewModel = viewModel(),
+  clientViewModel: ClientViewModel = viewModel(),
 ) {
   val navController = rememberNavController()
   val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -147,8 +151,14 @@ fun TutaKillaApp(
   val introVoiceState by chakraViewModel.introVoiceState.collectAsStateWithLifecycle()
   val hasCustomIntroAudio by chakraViewModel.hasCustomIntroAudio.collectAsStateWithLifecycle()
   val chakraPreviewState by chakraViewModel.previewState.collectAsStateWithLifecycle()
+  val chakraSoundPreviewState by chakraViewModel.soundPreviewState.collectAsStateWithLifecycle()
   val chakraStudioState by chakraViewModel.studioState.collectAsStateWithLifecycle()
   val chakraFeedbackBanner by chakraViewModel.feedbackBanner.collectAsStateWithLifecycle()
+  val registeredClients by clientViewModel.clients.collectAsStateWithLifecycle()
+  val selectedClientId by clientViewModel.selectedClientId.collectAsStateWithLifecycle()
+  val clientSearchQuery by clientViewModel.searchQuery.collectAsStateWithLifecycle()
+  val recommendedPlanHint by clientViewModel.recommendedPlanHint.collectAsStateWithLifecycle()
+  val clientFeedbackBanner by clientViewModel.feedbackBanner.collectAsStateWithLifecycle()
   var initialLicensePlan by remember { mutableStateOf(LicensePlan.PRO) }
 
   LaunchedEffect(Unit) {
@@ -167,6 +177,13 @@ fun TutaKillaApp(
     if (chakraFeedbackBanner != null) {
       delay(3000L)
       chakraViewModel.clearBanner()
+    }
+  }
+
+  LaunchedEffect(clientFeedbackBanner) {
+    if (clientFeedbackBanner != null) {
+      delay(3000L)
+      clientViewModel.clearBanner()
     }
   }
 
@@ -248,6 +265,11 @@ fun TutaKillaApp(
           protocolViewModel.stopPreview()
           chakraViewModel.refreshAllMantraStatuses()
           navController.navigate(TutaKillaRoutes.MANTRA_HUB)
+        },
+        onOpenClientRegistry = {
+          viewModel.stopPreviewPlayback()
+          protocolViewModel.stopPreview()
+          navController.navigate(TutaKillaRoutes.CLIENT_REGISTRY)
         },
         onOpenInfo = {
           navController.navigate(TutaKillaRoutes.INFO)
@@ -334,6 +356,7 @@ fun TutaKillaApp(
         },
         onOpenQrTest = {
           viewModel.stopPreviewPlayback()
+          clientViewModel.setRecommendedPlanHint("${activeSession.title} (${activeSession.durationMinutes} min)")
           navController.navigate(TutaKillaRoutes.QR_TEST)
         },
         onUpgradeToPro = {
@@ -432,6 +455,10 @@ fun TutaKillaApp(
     }
 
     composable(TutaKillaRoutes.QR_TEST) {
+      val selectedClient =
+        remember(selectedClientId, registeredClients) {
+          registeredClients.firstOrNull { it.id == selectedClientId }
+        }
       QrTestScreen(
         qrUrl = qrTestUrl,
         onUrlChange = { viewModel.updateQrTestUrl(it) },
@@ -446,6 +473,13 @@ fun TutaKillaApp(
         },
         onBack = { navController.popBackStack() },
         initialFocusTests = false,
+        selectedClient = selectedClient,
+        clients = registeredClients,
+        recommendedPlanHint = recommendedPlanHint,
+        onSelectClient = { clientViewModel.selectClient(it) },
+        onOpenClientRegistry = {
+          navController.navigate(TutaKillaRoutes.CLIENT_REGISTRY)
+        },
       )
     }
 
@@ -735,6 +769,9 @@ fun TutaKillaApp(
         onDeleteCustomIntroAudio = { chakraViewModel.deleteCustomIntroAudio() },
         onSendToPatient = {
           chakraViewModel.stopAllPreviews()
+          clientViewModel.setRecommendedPlanHint(
+            "Armonización Vital · ${vitalConfig.journeyMode.shortLabel} (${vitalConfig.minutesPerChakra} min c/u)"
+          )
           navController.navigate(TutaKillaRoutes.QR_TEST)
         },
         onStartVitalSession = { mode ->
@@ -843,6 +880,10 @@ fun TutaKillaApp(
         },
         onSendToPatient = {
           chakraViewModel.stopAllPreviews()
+          val f = chakraConfig.frequency
+          clientViewModel.setRecommendedPlanHint(
+            "${f.hz} Hz • ${f.spanishName} (${chakraConfig.durationMinutes} min)"
+          )
           navController.navigate(TutaKillaRoutes.QR_TEST)
         },
         onStartSession = { mode ->
@@ -905,7 +946,24 @@ fun TutaKillaApp(
         mantra = currentMantra,
         studioState = chakraStudioState,
         previewState = chakraPreviewState,
+        soundPreviewState = chakraSoundPreviewState,
+        audioStyle = chakraConfig.audioStyle,
+        binauralPreset = chakraConfig.binauralPreset,
+        spatial8DSpeed = chakraConfig.spatial8DSpeed,
         canUseVoice = licenseStatus.canUseVoice,
+        onSelectAudioStyle = { chakraViewModel.selectChakraAudioStyle(it) },
+        onSelectBinauralPreset = { chakraViewModel.selectChakraBinauralPreset(it) },
+        onSelect8DSpeed = { chakraViewModel.selectChakra8DSpeed(it) },
+        onToggleSoundPreview = { freq ->
+          viewModel.stopTherapySession()
+          viewModel.stopPreviewPlayback()
+          chakraViewModel.toggleSoundPreview(
+            frequency = freq,
+            audioStyle = chakraConfig.audioStyle,
+            binauralPreset = chakraConfig.binauralPreset,
+            spatial8DSpeed = chakraConfig.spatial8DSpeed,
+          )
+        },
         onStartRecording = { chakraViewModel.startRecording() },
         onStopAndSaveRecording = { chakraViewModel.stopAndSaveRecording() },
         onCancelRecording = { chakraViewModel.cancelRecording() },
@@ -942,6 +1000,37 @@ fun TutaKillaApp(
         },
       )
     }
+
+    composable(TutaKillaRoutes.CLIENT_REGISTRY) {
+      ClientRegistryScreen(
+        clients = registeredClients,
+        selectedClientId = selectedClientId,
+        searchQuery = clientSearchQuery,
+        recommendedPlanHint = recommendedPlanHint,
+        onSearchChange = { clientViewModel.setSearchQuery(it) },
+        onSaveClient = { editingId, fullName, idNumber, phone, email, reason, plan, notes ->
+          clientViewModel.saveClient(
+            editingId = editingId,
+            fullName = fullName,
+            idNumber = idNumber,
+            phone = phone,
+            email = email,
+            consultationReason = reason,
+            recommendedPlan = plan,
+            notes = notes,
+          )
+        },
+        onDeleteClient = { clientViewModel.deleteClient(it) },
+        onSelectClientForQr = { client ->
+          clientViewModel.selectClient(client.id)
+          val poppedToQr = navController.popBackStack(TutaKillaRoutes.QR_TEST, inclusive = false)
+          if (!poppedToQr) {
+            navController.navigate(TutaKillaRoutes.QR_TEST)
+          }
+        },
+        onBack = { navController.popBackStack() },
+      )
+    }
   }
 
     val usesUnifiedTopBar =
@@ -949,7 +1038,8 @@ fun TutaKillaApp(
         currentRoute == TutaKillaRoutes.CHAKRA_EXPLORER ||
         currentRoute == TutaKillaRoutes.CHAKRA_CONFIG ||
         currentRoute == TutaKillaRoutes.MANTRA_HUB ||
-        currentRoute == TutaKillaRoutes.MANTRA_STUDIO
+        currentRoute == TutaKillaRoutes.MANTRA_STUDIO ||
+        currentRoute == TutaKillaRoutes.CLIENT_REGISTRY
 
     val canNavigateBack =
       currentRoute != null &&
@@ -1009,7 +1099,7 @@ fun TutaKillaApp(
       modifier = Modifier.align(Alignment.TopStart),
     )
 
-    val activeBanner = userBanner ?: chakraFeedbackBanner
+    val activeBanner = userBanner ?: chakraFeedbackBanner ?: clientFeedbackBanner
 
     AnimatedVisibility(
       visible = activeBanner != null,

@@ -10,6 +10,8 @@ import com.example.audio.AudioDspProcessor
 import com.example.audio.AudioPlayerManager
 import com.example.audio.IntroVoiceManager
 import com.example.audio.IntroVoiceUiState
+import com.example.audio.SoundEngineParams
+import com.example.audio.SoundModeEngine
 import com.example.audio.VoiceRecorderManager
 import com.example.data.AudioRepository
 import com.example.model.BinauralWavePreset
@@ -60,6 +62,11 @@ data class MantraPreviewPlaybackState(
   val progress: Float = 0f,
 )
 
+data class ChakraSoundPreviewState(
+  val isPreviewing: Boolean = false,
+  val remainingSec: Int = 0,
+)
+
 data class MantraStudioState(
   val mantraId: String = "",
   val phase: StudioPhase = StudioPhase.READY,
@@ -86,6 +93,7 @@ class ChakraViewModel(application: Application) : AndroidViewModel(application) 
   private val recorder = VoiceRecorderManager(application)
   private val previewPlayer = AudioPlayerManager()
   private val introVoiceManager = IntroVoiceManager(application)
+  private val soundPreviewEngine = SoundModeEngine()
 
   val introVoiceState: StateFlow<IntroVoiceUiState> = introVoiceManager.state
 
@@ -113,6 +121,9 @@ class ChakraViewModel(application: Application) : AndroidViewModel(application) 
   private val _previewState = MutableStateFlow(MantraPreviewPlaybackState())
   val previewState: StateFlow<MantraPreviewPlaybackState> = _previewState.asStateFlow()
 
+  private val _soundPreviewState = MutableStateFlow(ChakraSoundPreviewState())
+  val soundPreviewState: StateFlow<ChakraSoundPreviewState> = _soundPreviewState.asStateFlow()
+
   private val _studioState = MutableStateFlow(MantraStudioState())
   val studioState: StateFlow<MantraStudioState> = _studioState.asStateFlow()
 
@@ -122,6 +133,7 @@ class ChakraViewModel(application: Application) : AndroidViewModel(application) 
   private var recordingTickerJob: Job? = null
   private var previewTickerJob: Job? = null
   private var introPreviewJob: Job? = null
+  private var soundPreviewJob: Job? = null
 
   init {
     refreshAllMantraStatuses()
@@ -563,11 +575,58 @@ class ChakraViewModel(application: Application) : AndroidViewModel(application) 
     _studioState.update { it.copy(isPlayingPreview = false, previewProgress = 0f) }
   }
 
+  fun toggleSoundPreview(
+    frequency: ChakraFrequency,
+    audioStyle: ChakraAudioStyle,
+    binauralPreset: BinauralWavePreset,
+    spatial8DSpeed: Spatial8DSpeed,
+  ) {
+    if (_soundPreviewState.value.isPreviewing) {
+      stopSoundPreview()
+      return
+    }
+    stopAudioPreview()
+    introVoiceManager.stop()
+    soundPreviewJob?.cancel()
+    soundPreviewEngine.start(
+      initialParams =
+        SoundEngineParams(
+          carrierHz = frequency.hz.toDouble(),
+          mode = audioStyle.toSoundMode(),
+          beatHz = binauralPreset.beatHz,
+          orbitSpeed = spatial8DSpeed.toOrbitSpeed(),
+        ),
+      initialGain = 0.0,
+    )
+    soundPreviewEngine.fadeIn(350L)
+    _soundPreviewState.value = ChakraSoundPreviewState(isPreviewing = true, remainingSec = 4)
+    soundPreviewJob =
+      viewModelScope.launch {
+        for (sec in 4 downTo 1) {
+          if (!isActive) break
+          _soundPreviewState.value = ChakraSoundPreviewState(isPreviewing = true, remainingSec = sec)
+          delay(1000L)
+        }
+        soundPreviewEngine.fadeOut(320L)
+        delay(340L)
+        soundPreviewEngine.stop()
+        _soundPreviewState.value = ChakraSoundPreviewState()
+      }
+  }
+
+  fun stopSoundPreview() {
+    soundPreviewJob?.cancel()
+    soundPreviewJob = null
+    soundPreviewEngine.stop()
+    _soundPreviewState.value = ChakraSoundPreviewState()
+  }
+
   fun stopAllPreviews() {
     introPreviewJob?.cancel()
     introPreviewJob = null
     introVoiceManager.stop()
     stopAudioPreview()
+    stopSoundPreview()
   }
 
   // --- Builders for the Existing Active Session Player ---
@@ -683,8 +742,10 @@ class ChakraViewModel(application: Application) : AndroidViewModel(application) 
     recordingTickerJob?.cancel()
     previewTickerJob?.cancel()
     introPreviewJob?.cancel()
+    soundPreviewJob?.cancel()
     recorder.stopAndRelease()
     previewPlayer.stop()
+    soundPreviewEngine.release()
     introVoiceManager.release()
   }
 }

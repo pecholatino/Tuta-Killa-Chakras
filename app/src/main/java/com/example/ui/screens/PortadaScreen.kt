@@ -79,6 +79,7 @@ fun PortadaScreen(
   onOpenVitalHarmony: () -> Unit = {},
   onOpenChakraExplorer: () -> Unit = {},
   onOpenMantraHub: () -> Unit = {},
+  onOpenClientRegistry: () -> Unit = {},
   onOpenInfo: () -> Unit,
   onOpenInicioFin: () -> Unit,
   onOpenTests: () -> Unit,
@@ -301,6 +302,17 @@ fun PortadaScreen(
             borderWidth = 1.dp,
             testTag = "card_mantras_voz",
             onClick = onOpenMantraHub,
+          )
+
+          PortadaCategoryCard(
+            emoji = "📋",
+            title = "REGISTRO DE CONSULTANTES",
+            subtitle = "Nombre, cédula, teléfono y plan • Enlazado a QR",
+            accentColor = Color(0xFF2E9E6E),
+            borderColor = Color(0xFF2E9E6E).copy(alpha = 0.45f),
+            borderWidth = 1.dp,
+            testTag = "card_registro_consultantes",
+            onClick = onOpenClientRegistry,
           )
 
           PortadaInfoCard(

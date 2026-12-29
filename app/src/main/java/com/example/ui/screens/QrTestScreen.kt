@@ -3,10 +3,12 @@ package com.example.ui.screens
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,11 +26,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
@@ -65,14 +70,20 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.licensing.UpdateChecker
+import com.example.model.ClientRecord
 import com.example.model.SessionType
 import com.example.ui.components.TutaKillaCompactHeader
+import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
 import com.example.ui.theme.HealingGreenDarkStart
+import com.example.ui.theme.MoonAmber
+import com.example.ui.theme.MoonGold
 import com.example.ui.theme.MoonGoldWarm
+import com.example.ui.theme.MutedLavender
 import com.example.ui.theme.NightIndigoBg
 import com.example.ui.theme.RecordCoral
+import com.example.ui.theme.SuccessEmerald
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -87,6 +98,11 @@ private enum class QuickVisualTest {
   COLOR_SEQUENCE,
 }
 
+private enum class QrPayloadMode {
+  APP_LINK,
+  CLIENT_CARD,
+}
+
 @Composable
 fun QrTestScreen(
   qrUrl: String,
@@ -94,6 +110,11 @@ fun QrTestScreen(
   onStartQuickSessionTest: (SessionType) -> Unit,
   onBack: () -> Unit,
   initialFocusTests: Boolean = false,
+  selectedClient: ClientRecord? = null,
+  clients: List<ClientRecord> = emptyList(),
+  recommendedPlanHint: String = "",
+  onSelectClient: (String?) -> Unit = {},
+  onOpenClientRegistry: () -> Unit = {},
 ) {
   val context = LocalContext.current
   val clipboardManager = LocalClipboardManager.current
@@ -101,6 +122,9 @@ fun QrTestScreen(
   var visualTestColor by remember { mutableStateOf(NightIndigoBg) }
   var visualTestLabel by remember { mutableStateOf("") }
   var showFullscreenQr by remember { mutableStateOf(false) }
+  var qrPayloadMode by remember(selectedClient?.id) {
+    mutableStateOf(QrPayloadMode.APP_LINK)
+  }
 
   // Visual tests (6.7 Hz flicker & 4-color sequence) matching original #panelTest
   LaunchedEffect(activeVisualTest) {
@@ -153,11 +177,17 @@ fun QrTestScreen(
   }
 
   val trimmedUrl = qrUrl.trim()
+  val qrPayloadText =
+    if (qrPayloadMode == QrPayloadMode.CLIENT_CARD && selectedClient != null) {
+      selectedClient.displaySummaryForQr(trimmedUrl, recommendedPlanHint)
+    } else {
+      trimmedUrl
+    }
   val qrBitmap by
-    produceState<ImageBitmap?>(initialValue = null, key1 = trimmedUrl) {
+    produceState<ImageBitmap?>(initialValue = null, key1 = qrPayloadText) {
       value =
-        if (trimmedUrl.isNotEmpty()) {
-          withContext(Dispatchers.Default) { generateQrBitmap(trimmedUrl, 768) }
+        if (qrPayloadText.isNotEmpty()) {
+          withContext(Dispatchers.Default) { generateQrBitmap(qrPayloadText, 768) }
         } else {
           null
         }
@@ -250,6 +280,215 @@ fun QrTestScreen(
       }
 
       if (!initialFocusTests) {
+      // Card 0: Linked Consultant Selector
+      item {
+        Surface(
+          modifier = Modifier.fillMaxWidth().testTag("card_qr_consultante"),
+          shape = RoundedCornerShape(18.dp),
+          color = DeepNightCard,
+          border =
+            BorderStroke(
+              1.2.dp,
+              if (selectedClient != null) MoonGold.copy(alpha = 0.7f)
+              else MoonAmber.copy(alpha = 0.35f),
+            ),
+        ) {
+          Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "👤 CONSULTANTE VINCULADO",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Black,
+                color = MoonGold,
+              )
+              Surface(
+                modifier =
+                  Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenClientRegistry)
+                    .testTag("btn_qr_abrir_registro"),
+                shape = CircleShape,
+                color = Color(0xFF2E9E6E),
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.PersonAdd,
+                    contentDescription = "Gestionar consultantes",
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp),
+                  )
+                  Text(
+                    text = if (clients.isEmpty()) "Registrar" else "Registro (${clients.size})",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                  )
+                }
+              }
+            }
+
+            if (selectedClient != null) {
+              Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = NightIndigoBg,
+                border = BorderStroke(0.9.dp, SuccessEmerald.copy(alpha = 0.55f)),
+              ) {
+                Column(
+                  modifier = Modifier.padding(11.dp),
+                  verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                  Text(
+                    text = selectedClient.fullName,
+                    color = Color.White,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Black,
+                  )
+                  val details =
+                    buildList {
+                      if (selectedClient.idNumber.isNotBlank()) add("C.I. ${selectedClient.idNumber}")
+                      if (selectedClient.phone.isNotBlank()) add("Tel. ${selectedClient.phone}")
+                    }.joinToString("  ·  ")
+                  if (details.isNotBlank()) {
+                    Text(text = details, color = CreamText, fontSize = 11.5.sp)
+                  }
+                  val effectivePlan = selectedClient.recommendedPlan.ifBlank { recommendedPlanHint }
+                  if (effectivePlan.isNotBlank()) {
+                    Text(
+                      text = "Plan: $effectivePlan",
+                      color = MoonGold,
+                      fontSize = 11.5.sp,
+                      fontWeight = FontWeight.Bold,
+                    )
+                  }
+                  if (selectedClient.consultationReason.isNotBlank()) {
+                    Text(
+                      text = "Objetivo: ${selectedClient.consultationReason}",
+                      color = MutedLavender,
+                      fontSize = 11.sp,
+                    )
+                  }
+                }
+              }
+
+              // Toggle between App download URL vs full Consultant card in QR
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                listOf(
+                  QrPayloadMode.APP_LINK to "QR Descarga App",
+                  QrPayloadMode.CLIENT_CARD to "QR Ficha + Plan",
+                ).forEach { (mode, label) ->
+                  val active = qrPayloadMode == mode
+                  Surface(
+                    modifier =
+                      Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .clip(CircleShape)
+                        .clickable { qrPayloadMode = mode }
+                        .testTag("chip_qr_mode_${mode.name.lowercase()}"),
+                    shape = CircleShape,
+                    color = if (active) MoonGold else NightIndigoBg,
+                    border = BorderStroke(1.dp, if (active) MoonGold else Color.White.copy(alpha = 0.2f)),
+                  ) {
+                    Box(
+                      modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
+                      contentAlignment = Alignment.Center,
+                    ) {
+                      Text(
+                        text = label,
+                        color = if (active) DeepNightCard else CreamText,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                      )
+                    }
+                  }
+                }
+              }
+            } else {
+              Text(
+                text =
+                  if (clients.isEmpty()) {
+                    "Opcional: registra nombre, cédula y teléfono de tu consultante para personalizar el QR y enviarlo por WhatsApp."
+                  } else {
+                    "Selecciona un consultante abajo para enlazar sus datos a este QR y mensaje:"
+                  },
+                fontSize = 11.5.sp,
+                color = MutedLavender,
+                lineHeight = 16.sp,
+              )
+            }
+
+            if (clients.isNotEmpty()) {
+              Row(
+                modifier =
+                  Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                Surface(
+                  modifier =
+                    Modifier
+                      .minimumInteractiveComponentSize()
+                      .clip(CircleShape)
+                      .clickable { onSelectClient(null) }
+                      .testTag("chip_qr_sin_consultante"),
+                  shape = CircleShape,
+                  color = if (selectedClient == null) MoonGold else NightIndigoBg,
+                  border = BorderStroke(1.dp, if (selectedClient == null) MoonGold else Color.White.copy(alpha = 0.2f)),
+                ) {
+                  Text(
+                    text = "General",
+                    color = if (selectedClient == null) DeepNightCard else MutedLavender,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                  )
+                }
+                clients.forEach { client ->
+                  val active = selectedClient?.id == client.id
+                  Surface(
+                    modifier =
+                      Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(CircleShape)
+                        .clickable { onSelectClient(client.id) }
+                        .testTag("chip_qr_cliente_${client.id}"),
+                    shape = CircleShape,
+                    color = if (active) SuccessEmerald.copy(alpha = 0.30f) else NightIndigoBg,
+                    border = BorderStroke(1.dp, if (active) SuccessEmerald else Color.White.copy(alpha = 0.2f)),
+                  ) {
+                    Text(
+                      text = client.fullName.substringBefore(" "),
+                      color = if (active) Color(0xFFA7F3D0) else CreamText,
+                      fontSize = 11.sp,
+                      fontWeight = FontWeight.Bold,
+                      modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    )
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
       // Card 1: Instant QR Code for Group Sharing & Testing
       item {
         Surface(
@@ -262,8 +501,13 @@ fun QrTestScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
             Text(
-              text = "📲 COMPARTE TUTA KILLA PRO POR QR",
-              fontSize = 16.5.sp,
+              text =
+                if (qrPayloadMode == QrPayloadMode.CLIENT_CARD && selectedClient != null) {
+                  "📋 FICHA QR · ${selectedClient.fullName.uppercase()}"
+                } else {
+                  "📲 COMPARTE TUTA KILLA PRO POR QR"
+                },
+              fontSize = 16.sp,
               fontWeight = FontWeight.Black,
               color = Color(0xFF111111),
               textAlign = TextAlign.Center,
@@ -271,7 +515,11 @@ fun QrTestScreen(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
               text =
-                "Escanea este código con la cámara de otro celular Android para bajar la app directo (7 días gratis). Ideal para grupos, colegios o consultorios.",
+                if (qrPayloadMode == QrPayloadMode.CLIENT_CARD && selectedClient != null) {
+                  "Al escanear este QR aparecerán la ficha del consultante (nombre, cédula, plan y notas) junto al enlace de descarga."
+                } else {
+                  "Escanea este código con la cámara de otro celular Android para bajar la app directo (7 días gratis). Ideal para grupos, colegios o consultorios."
+                },
               fontSize = 12.5.sp,
               lineHeight = 18.sp,
               color = Color(0xFF444444),
@@ -405,11 +653,15 @@ fun QrTestScreen(
                 )
               }
 
-              if (trimmedUrl.isNotEmpty()) {
+              if (trimmedUrl.isNotEmpty() || selectedClient != null) {
                 Button(
                   onClick = {
                     val shareText =
-                      "🌙 Te recomiendo TUTA KILLA PRO (Luz + sonido binaural para dormir y bajar el estrés). Pruébala 7 días gratis aquí:\n$trimmedUrl"
+                      if (selectedClient != null) {
+                        selectedClient.shareableMessage(trimmedUrl, recommendedPlanHint)
+                      } else {
+                        "🌙 Te recomiendo TUTA KILLA PRO (Luz + sonido binaural para dormir y bajar el estrés). Pruébala 7 días gratis aquí:\n$trimmedUrl"
+                      }
                     val shareIntent =
                       Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -419,7 +671,7 @@ fun QrTestScreen(
                       Intent.createChooser(shareIntent, "Compartir TUTA KILLA PRO")
                     )
                   },
-                  modifier = Modifier.weight(1.2f).height(46.dp).testTag("btn_qr_compartir"),
+                  modifier = Modifier.weight(1.2f).height(48.dp).testTag("btn_qr_compartir"),
                   shape = RoundedCornerShape(12.dp),
                   colors = ButtonDefaults.buttonColors(containerColor = DeepNightCard),
                 ) {
@@ -431,12 +683,57 @@ fun QrTestScreen(
                   )
                   Spacer(modifier = Modifier.width(5.dp))
                   Text(
-                    text = "Enviar enlace",
+                    text = if (selectedClient != null) "Enviar ficha" else "Enviar enlace",
                     color = Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                   )
                 }
+              }
+            }
+
+            if (selectedClient != null && selectedClient.normalizedWhatsAppPhone().isNotBlank()) {
+              Spacer(modifier = Modifier.height(8.dp))
+              Button(
+                onClick = {
+                  val message = selectedClient.shareableMessage(trimmedUrl, recommendedPlanHint)
+                  val digits = selectedClient.normalizedWhatsAppPhone()
+                  val encoded = Uri.encode(message)
+                  val waIntent =
+                    Intent(
+                      Intent.ACTION_VIEW,
+                      Uri.parse("https://wa.me/$digits?text=$encoded"),
+                    )
+                  runCatching { context.startActivity(waIntent) }
+                    .onFailure {
+                      val fallback =
+                        Intent(Intent.ACTION_SEND).apply {
+                          type = "text/plain"
+                          putExtra(Intent.EXTRA_TEXT, message)
+                        }
+                      context.startActivity(
+                        Intent.createChooser(fallback, "Enviar a ${selectedClient.fullName}")
+                      )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("btn_qr_whatsapp"),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E9E6E)),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Chat,
+                  contentDescription = null,
+                  tint = Color.White,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                  text = "Enviar por WhatsApp a ${selectedClient.fullName.substringBefore(" ")}",
+                  color = Color.White,
+                  fontSize = 13.sp,
+                  fontWeight = FontWeight.Bold,
+                  maxLines = 1,
+                )
               }
             }
 
@@ -600,12 +897,25 @@ fun QrTestScreen(
           verticalArrangement = Arrangement.Center,
         ) {
           Text(
-            text = "Escanea con la cámara de tu teléfono",
+            text =
+              if (selectedClient != null) "${selectedClient.fullName}${if (selectedClient.idNumber.isNotBlank()) " · C.I. ${selectedClient.idNumber}" else ""}"
+              else "Escanea con la cámara de tu teléfono",
             fontSize = 17.sp,
             fontWeight = FontWeight.Black,
             color = Color.Black,
             textAlign = TextAlign.Center,
           )
+          if (selectedClient != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+              text =
+                if (qrPayloadMode == QrPayloadMode.CLIENT_CARD) "Ficha personalizada + enlace de descarga"
+                else "Escanea para descargar TUTA KILLA PRO",
+              fontSize = 12.5.sp,
+              color = Color(0xFF4B5563),
+              textAlign = TextAlign.Center,
+            )
+          }
           Spacer(modifier = Modifier.height(20.dp))
           Image(
             bitmap = fullscreenBmp,
