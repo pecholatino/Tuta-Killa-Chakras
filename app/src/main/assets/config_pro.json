@@ -1,0 +1,26 @@
+{
+  "appId": "tuta-killa-pro",
+  "_ayuda": "Configuración exclusiva de Tuta Killa Pro. No mezclar con config.json de Tuta Killa. Edita solo los valores después de los dos puntos.",
+  "whatsappNumero": "593992928543",
+  "whatsappNombre": "OMAR",
+  "moneda": "USD",
+  "diasPruebaGratis": 7,
+  "qrDescargaUrl": "https://github.com/pecholatino/tuta-killa-pro/releases/download/pro-latest/TutaKillaPro.apk",
+  "avisoPortada": "",
+  "avisoUrl": "",
+  "mensajePromoPlanes": "",
+  "precios": {
+    "basico": {
+      "30": "5",
+      "90": "10",
+      "365": "20",
+      "permanente": "30"
+    },
+    "pro": {
+      "30": "8",
+      "90": "16",
+      "365": "30",
+      "permanente": "40"
+    }
+  }
+}

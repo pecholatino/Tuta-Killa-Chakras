@@ -1,0 +1,694 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.model.ChatMessage
+import com.example.model.CustomFrequencyPreset
+import com.example.model.MessageSender
+import com.example.model.TherapeuticAiAssistant
+import com.example.model.TreatmentProtocol
+import com.example.model.formatHz
+import com.example.ui.theme.CreamText
+import com.example.ui.theme.DeepNightCard
+import com.example.ui.theme.HealingGreenDarkEnd
+import com.example.ui.theme.MoonAmber
+import com.example.ui.theme.MoonGold
+import com.example.ui.theme.MoonGoldWarm
+import com.example.ui.theme.MutedLavender
+import com.example.ui.theme.NightIndigoBg
+import com.example.ui.theme.RecordCoral
+import com.example.ui.theme.SlateCardSurface
+import com.example.ui.theme.SuccessEmerald
+
+@Composable
+fun AsistenteTerapeuticoScreen(
+  savedTreatments: List<CustomFrequencyPreset> = emptyList(),
+  feedbackMessage: String? = null,
+  onBack: () -> Unit,
+  onLoadProtocolAndRecord: (TreatmentProtocol, String) -> Unit,
+  onSaveAiTreatment: (TreatmentProtocol, String, String) -> Unit = { _, _, _ -> },
+  onLoadSavedTreatment: (CustomFrequencyPreset) -> Unit = {},
+  onDeleteSavedTreatment: (String) -> Unit = {},
+) {
+  BackHandler { onBack() }
+
+  var messages by remember {
+    mutableStateOf(listOf(TherapeuticAiAssistant.getInitialGreeting()))
+  }
+  var inputText by remember { mutableStateOf("") }
+  val listState = rememberLazyListState()
+
+  var pendingSave by remember { mutableStateOf<Pair<TreatmentProtocol, String>?>(null) }
+  var saveNameInput by remember { mutableStateOf("") }
+  var showSavedDialog by remember { mutableStateOf(false) }
+
+  LaunchedEffect(messages.size) {
+    if (messages.isNotEmpty()) {
+      listState.animateScrollToItem(messages.size - 1)
+    }
+  }
+
+  fun sendMessage(textToSend: String) {
+    if (textToSend.isBlank()) return
+    val userMsg = ChatMessage(
+      id = "user_${System.currentTimeMillis()}",
+      sender = MessageSender.USER,
+      text = textToSend.trim(),
+    )
+    messages = messages + userMsg
+    inputText = ""
+
+    val aiMsg = TherapeuticAiAssistant.processUserQuery(userMsg.text)
+    messages = messages + aiMsg
+  }
+
+  Box(
+    modifier =
+      Modifier
+        .fillMaxSize()
+        .background(NightIndigoBg)
+  ) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .windowInsetsPadding(WindowInsets.safeDrawing)
+          .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+      // Top Header
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Row(
+          modifier = Modifier.weight(1f),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Box(
+            modifier =
+              Modifier
+                .size(40.dp)
+                .background(Color(0xFF7C3AED).copy(alpha = 0.28f), CircleShape),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(text = "🤖", fontSize = 20.sp)
+          }
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = "Asistente Terapéutico IA",
+              fontSize = 16.sp,
+              fontWeight = FontWeight.Bold,
+              color = MoonGold,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              text = "Naturopatía y Solfeggio • 100% Offline",
+              fontSize = 11.sp,
+              color = CreamText.copy(alpha = 0.85f),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+        }
+
+        Spacer(modifier = Modifier.width(6.dp))
+
+        Surface(
+          modifier =
+            Modifier
+              .minimumInteractiveComponentSize()
+              .clip(CircleShape)
+              .clickable { showSavedDialog = true }
+              .testTag("btn_ai_open_saved"),
+          shape = CircleShape,
+          color = Color(0xFF34205E),
+          border = BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.75f)),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Star,
+              contentDescription = "Ver tratamientos guardados",
+              tint = MoonGold,
+              modifier = Modifier.size(15.dp),
+            )
+            Text(
+              text = if (savedTreatments.isEmpty()) "Guardados" else "Guardados (${savedTreatments.size})",
+              fontSize = 11.sp,
+              fontWeight = FontWeight.Bold,
+              color = Color.White,
+              maxLines = 1,
+            )
+          }
+        }
+      }
+
+      if (!feedbackMessage.isNullOrBlank()) {
+        Spacer(modifier = Modifier.height(4.dp))
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(12.dp),
+          color = SuccessEmerald.copy(alpha = 0.18f),
+          border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.65f)),
+        ) {
+          Text(
+            text = feedbackMessage,
+            color = Color(0xFFA7F3D0),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+          )
+        }
+      }
+
+      Spacer(modifier = Modifier.height(4.dp))
+
+      // Quick Suggestions horizontal row
+      LazyRow(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        items(TherapeuticAiAssistant.sampleSuggestions) { suggestion ->
+          Surface(
+            modifier =
+              Modifier
+                .minimumInteractiveComponentSize()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { sendMessage(suggestion) }
+                .testTag("chip_suggestion"),
+            shape = RoundedCornerShape(16.dp),
+            color = DeepNightCard,
+            border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.5f)),
+          ) {
+            Text(
+              text = suggestion,
+              fontSize = 12.sp,
+              color = CreamText,
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+          }
+        }
+      }
+
+      Spacer(modifier = Modifier.height(6.dp))
+
+      // Chat Messages List
+      LazyColumn(
+        state = listState,
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        items(messages, key = { it.id }) { msg ->
+          ChatBubble(
+            message = msg,
+            onLoadProtocol = { protocol, mantra ->
+              onLoadProtocolAndRecord(protocol, mantra)
+            },
+            onRequestSave = { protocol, mantra ->
+              pendingSave = protocol to mantra
+              saveNameInput = "IA · ${protocol.title.take(26)}"
+            },
+          )
+        }
+      }
+
+      Spacer(modifier = Modifier.height(8.dp))
+
+      // Bottom Input Bar
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        OutlinedTextField(
+          value = inputText,
+          onValueChange = { inputText = it },
+          placeholder = { Text("Escribe tus dolencias o síntomas aquí...", color = CreamText.copy(alpha = 0.5f), fontSize = 13.sp) },
+          modifier = Modifier.weight(1f).testTag("input_ai_query"),
+          shape = RoundedCornerShape(16.dp),
+          colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MoonGold,
+            unfocusedBorderColor = MoonGold.copy(alpha = 0.4f),
+            focusedTextColor = Color.White,
+            unfocusedTextColor = Color.White,
+            cursorColor = MoonGold,
+            focusedContainerColor = DeepNightCard,
+            unfocusedContainerColor = DeepNightCard,
+          ),
+          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+          keyboardActions = KeyboardActions(onSend = { sendMessage(inputText) }),
+          maxLines = 2,
+        )
+
+        Button(
+          onClick = { sendMessage(inputText) },
+          modifier = Modifier.minimumInteractiveComponentSize().testTag("btn_send_ai"),
+          shape = RoundedCornerShape(16.dp),
+          colors = ButtonDefaults.buttonColors(containerColor = MoonGoldWarm),
+        ) {
+          Text(text = "Enviar", fontWeight = FontWeight.Bold, color = NightIndigoBg)
+        }
+      }
+    }
+  }
+
+  pendingSave?.let { (proto, mantra) ->
+    AlertDialog(
+      onDismissRequest = { pendingSave = null },
+      containerColor = DeepNightCard,
+      titleContentColor = MoonGold,
+      title = { Text("Guardar tratamiento IA", fontWeight = FontWeight.Black) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text(
+            text = "Se guardará la frecuencia, el color de luz y el mantra único para repetirlo cuando quieras.",
+            color = CreamText,
+            fontSize = 12.5.sp,
+          )
+          OutlinedTextField(
+            value = saveNameInput,
+            onValueChange = { saveNameInput = it },
+            label = { Text("Nombre para recordar") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("input_ai_save_name"),
+            colors =
+              OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedBorderColor = MoonGold,
+                unfocusedBorderColor = MoonAmber.copy(alpha = 0.5f),
+              ),
+          )
+        }
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            onSaveAiTreatment(proto, mantra, saveNameInput)
+            pendingSave = null
+          },
+          colors = ButtonDefaults.buttonColors(containerColor = HealingGreenDarkEnd),
+          modifier = Modifier.testTag("btn_confirm_ai_save"),
+        ) {
+          Text("Guardar", color = Color.White, fontWeight = FontWeight.Bold)
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { pendingSave = null }) {
+          Text("Cancelar", color = MoonGoldWarm)
+        }
+      },
+    )
+  }
+
+  if (showSavedDialog) {
+    AlertDialog(
+      onDismissRequest = { showSavedDialog = false },
+      containerColor = DeepNightCard,
+      titleContentColor = MoonGold,
+      title = {
+        Text("⭐ Mis Tratamientos Guardados", fontWeight = FontWeight.Black, fontSize = 17.sp)
+      },
+      text = {
+        if (savedTreatments.isEmpty()) {
+          Text(
+            text =
+              "Aún no tienes tratamientos guardados.\n\nPulsa «Guardar» dentro de una recomendación del Asistente IA o en Frecuencia Personalizada para repetirla cuando quieras.",
+            color = MutedLavender,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+          )
+        } else {
+          LazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            items(savedTreatments, key = { it.id }) { preset ->
+              Surface(
+                modifier =
+                  Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                      showSavedDialog = false
+                      onLoadSavedTreatment(preset)
+                    }
+                    .testTag("ai_saved_item_${preset.id}"),
+                shape = RoundedCornerShape(12.dp),
+                color = NightIndigoBg,
+                border =
+                  BorderStroke(
+                    1.dp,
+                    if (preset.isAiTreatment) Color(0xFFA78BFA).copy(alpha = 0.65f)
+                    else Color(0xFF40E0D0).copy(alpha = 0.55f),
+                  ),
+              ) {
+                Row(
+                  modifier = Modifier.padding(start = 10.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                  ) {
+                    Row(
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                      Text(text = preset.emoji, fontSize = 14.sp)
+                      Text(
+                        text = preset.name,
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                      )
+                      Surface(
+                        shape = CircleShape,
+                        color =
+                          if (preset.isAiTreatment) Color(0xFF7C3AED).copy(alpha = 0.35f)
+                          else Color(0xFF0D9488).copy(alpha = 0.35f),
+                      ) {
+                        Text(
+                          text = if (preset.isAiTreatment) "IA" else "Hz",
+                          color = Color.White,
+                          fontSize = 9.5.sp,
+                          fontWeight = FontWeight.Black,
+                          modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                        )
+                      }
+                    }
+                    Text(
+                      text = "${formatHz(preset.carrierHz)} Hz · ${preset.soundMode.shortLabel} · ${preset.durationMinutes} min",
+                      color = MutedLavender,
+                      fontSize = 11.sp,
+                    )
+                    if (preset.mantra.isNotBlank()) {
+                      Text(
+                        text = "“${preset.mantra}”",
+                        color = CreamText.copy(alpha = 0.8f),
+                        fontSize = 10.5.sp,
+                        fontStyle = FontStyle.Italic,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                    }
+                  }
+                  IconButton(
+                    onClick = { onDeleteSavedTreatment(preset.id) },
+                    modifier = Modifier.testTag("btn_ai_del_saved_${preset.id}"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.DeleteOutline,
+                      contentDescription = "Eliminar ${preset.name}",
+                      tint = RecordCoral.copy(alpha = 0.9f),
+                      modifier = Modifier.size(19.dp),
+                    )
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = { showSavedDialog = false }) {
+          Text("Cerrar", color = MoonGold, fontWeight = FontWeight.Bold)
+        }
+      },
+    )
+  }
+}
+
+@Composable
+fun ChatBubble(
+  message: ChatMessage,
+  onLoadProtocol: (TreatmentProtocol, String) -> Unit,
+  onRequestSave: (TreatmentProtocol, String) -> Unit = { _, _ -> },
+) {
+  val isUser = message.sender == MessageSender.USER
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
+  ) {
+    Surface(
+      shape = RoundedCornerShape(
+        topStart = 16.dp,
+        topEnd = 16.dp,
+        bottomStart = if (isUser) 16.dp else 4.dp,
+        bottomEnd = if (isUser) 4.dp else 16.dp,
+      ),
+      color = if (isUser) SlateCardSurface else DeepNightCard,
+      border = BorderStroke(1.dp, if (isUser) MoonGold.copy(alpha = 0.3f) else Color(0xFFA78BFA).copy(alpha = 0.65f)),
+      modifier = Modifier.fillMaxWidth(0.92f),
+      shadowElevation = 3.dp,
+    ) {
+      Column(
+        modifier = Modifier.padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        val formattedMessage =
+          remember(message.id, message.text, message.generatedMantra) {
+            formatAiMessageText(message)
+          }
+        Text(
+          text = formattedMessage,
+          fontSize = 13.5.sp,
+          lineHeight = 19.5.sp,
+          color = Color.White,
+        )
+
+        if (message.recommendedProtocol != null && message.generatedMantra != null) {
+          val proto = message.recommendedProtocol
+          val mantra = message.generatedMantra
+          Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = NightIndigoBg,
+            border = BorderStroke(1.dp, MoonGold),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Column(
+              modifier = Modifier.padding(12.dp),
+              verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+              Text(
+                text = "${proto.emoji} Tratamiento Sugerido: ${proto.title}",
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = MoonGold,
+              )
+              Text(
+                text = "✨ Carga para grabar tu voz o guárdalo para repetirlo luego",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = CreamText.copy(alpha = 0.85f),
+              )
+              Button(
+                onClick = { onLoadProtocol(proto, mantra) },
+                modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("btn_load_ai_treatment"),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MoonGold),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.PlayArrow,
+                  contentDescription = null,
+                  tint = NightIndigoBg,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                  text = "Cargar Tratamiento y Grabar Mantra",
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = NightIndigoBg,
+                )
+              }
+              OutlinedButton(
+                onClick = { onRequestSave(proto, mantra) },
+                modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("btn_save_ai_treatment"),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.85f)),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.BookmarkAdd,
+                  contentDescription = null,
+                  tint = MoonGold,
+                  modifier = Modifier.size(17.dp),
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                  text = "Guardar para repetir",
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = Color(0xFFEDE9FE),
+                )
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+private data class AiHighlightSpan(
+  val start: Int,
+  val end: Int,
+  val displayText: String,
+  val style: SpanStyle,
+)
+
+private fun formatAiMessageText(message: ChatMessage): AnnotatedString {
+  if (message.sender == MessageSender.USER) return AnnotatedString(message.text)
+
+  val raw = message.text
+  val queryPattern = Regex("""\("([^"]+)"\)""")
+  val mantraLiteral = message.generatedMantra?.trim()?.takeIf { it.isNotEmpty() }?.let { "\"$it\"" }
+  val boldPattern = Regex("""\*\*([^*]+)\*\*""")
+
+  val spans = mutableListOf<AiHighlightSpan>()
+
+  queryPattern.findAll(raw).forEach { match ->
+    spans.add(
+      AiHighlightSpan(
+        start = match.range.first,
+        end = match.range.last + 1,
+        displayText = match.value,
+        style = SpanStyle(
+          color = Color(0xFF7CE8DF),
+          fontWeight = FontWeight.SemiBold,
+          fontStyle = FontStyle.Italic,
+        ),
+      )
+    )
+  }
+
+  if (mantraLiteral != null) {
+    val mantraIdx = raw.indexOf(mantraLiteral)
+    if (mantraIdx >= 0) {
+      spans.add(
+        AiHighlightSpan(
+          start = mantraIdx,
+          end = mantraIdx + mantraLiteral.length,
+          displayText = mantraLiteral,
+          style = SpanStyle(
+            color = Color(0xFFFDE68A),
+            fontWeight = FontWeight.SemiBold,
+            fontStyle = FontStyle.Italic,
+            fontSize = 14.2.sp,
+          ),
+        )
+      )
+    }
+  }
+
+  boldPattern.findAll(raw).forEach { match ->
+    val endExclusive = match.range.last + 1
+    val overlapsExisting = spans.any { match.range.first < it.end && endExclusive > it.start }
+    if (!overlapsExisting) {
+      spans.add(
+        AiHighlightSpan(
+          start = match.range.first,
+          end = endExclusive,
+          displayText = match.groupValues[1],
+          style = SpanStyle(
+            color = Color(0xFFD8B4FE),
+            fontWeight = FontWeight.Bold,
+          ),
+        )
+      )
+    }
+  }
+
+  val ordered = spans.sortedBy { it.start }
+  return buildAnnotatedString {
+    var cursor = 0
+    for (span in ordered) {
+      if (span.start < cursor) continue
+      if (span.start > cursor) {
+        append(raw.substring(cursor, span.start))
+      }
+      withStyle(span.style) {
+        append(span.displayText)
+      }
+      cursor = span.end
+    }
+    if (cursor < raw.length) {
+      append(raw.substring(cursor))
+    }
+  }
+}
