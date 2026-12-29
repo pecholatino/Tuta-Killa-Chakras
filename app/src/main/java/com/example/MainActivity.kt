@@ -633,6 +633,14 @@ fun TutaKillaApp(
           }
         },
         onToggleVoicePreview = { protocolViewModel.toggleCustomVoicePreview() },
+        canSendToPatient = licenseStatus.canUseSessions,
+        onSendToPatient = {
+          protocolViewModel.stopPreview()
+          clientViewModel.setRecommendedPlanHint(
+            "${com.example.model.formatHz(customGenState.carrierHz)} Hz · ${customGenState.soundMode.shortLabel} (${customGenState.durationMinutes} min)"
+          )
+          navController.navigate(TutaKillaRoutes.QR_TEST)
+        },
         onBack = {
           protocolViewModel.stopPreview()
           navController.popBackStack()
@@ -697,6 +705,14 @@ fun TutaKillaApp(
           }
         },
         onPause = { protocolViewModel.pauseSession() },
+        canSendToPatient = licenseStatus.canUseSessions,
+        onSendToPatient = {
+          protocolSessionState.config?.let { cfg ->
+            protocolViewModel.stopPreview()
+            clientViewModel.setRecommendedPlanHint("${cfg.title} (${cfg.durationMinutes} min)")
+            navController.navigate(TutaKillaRoutes.QR_TEST)
+          }
+        },
         onResume = { protocolViewModel.resumeSession() },
         onStopAndBack = {
           protocolViewModel.stopAll()
@@ -709,30 +725,59 @@ fun TutaKillaApp(
       ProtocolVoiceRecordingScreen(
         studioState = protocolVoiceState,
         onReturn = {
+          val wasMantra = protocolVoiceState.isMantra
+          val recordedId = protocolVoiceState.protocolId
           protocolVoiceViewModel.closeStudio()
           protocolViewModel.refreshProtocolVoiceStatus()
           protocolViewModel.refreshCustomVoiceStatus()
+          if (wasMantra) {
+            chakraViewModel.refreshAllMantraStatuses()
+            if (recordedId.isNotBlank()) chakraViewModel.openMantraStudio(recordedId)
+          }
           navController.popBackStack()
         },
         onStartRecording = { protocolVoiceViewModel.startRecording() },
         onStopAndSaveRecording = {
           protocolVoiceViewModel.stopAndSaveRecording {
-            protocolViewModel.refreshProtocolVoiceStatus(autoEnableIfPresent = true)
-            protocolViewModel.refreshCustomVoiceStatus(autoEnableIfPresent = true)
+            if (protocolVoiceState.isMantra) {
+              chakraViewModel.refreshAllMantraStatuses()
+              chakraViewModel.toggleChakraUseRecordedVoice(true)
+              if (protocolVoiceState.protocolId.isNotBlank()) {
+                chakraViewModel.openMantraStudio(protocolVoiceState.protocolId)
+              }
+            } else {
+              protocolViewModel.refreshProtocolVoiceStatus(autoEnableIfPresent = true)
+              protocolViewModel.refreshCustomVoiceStatus(autoEnableIfPresent = true)
+            }
           }
         },
         onCancelRecording = { protocolVoiceViewModel.cancelRecording() },
         onToggleVoicePreview = { protocolVoiceViewModel.toggleVoicePreview() },
         onImportAudio = { uri ->
           protocolVoiceViewModel.importVoiceFromUri(uri) {
-            protocolViewModel.refreshProtocolVoiceStatus(autoEnableIfPresent = true)
-            protocolViewModel.refreshCustomVoiceStatus(autoEnableIfPresent = true)
+            if (protocolVoiceState.isMantra) {
+              chakraViewModel.refreshAllMantraStatuses()
+              chakraViewModel.toggleChakraUseRecordedVoice(true)
+              if (protocolVoiceState.protocolId.isNotBlank()) {
+                chakraViewModel.openMantraStudio(protocolVoiceState.protocolId)
+              }
+            } else {
+              protocolViewModel.refreshProtocolVoiceStatus(autoEnableIfPresent = true)
+              protocolViewModel.refreshCustomVoiceStatus(autoEnableIfPresent = true)
+            }
           }
         },
         onDeleteVoice = {
           protocolVoiceViewModel.deleteVoice {
-            protocolViewModel.refreshProtocolVoiceStatus()
-            protocolViewModel.refreshCustomVoiceStatus()
+            if (protocolVoiceState.isMantra) {
+              chakraViewModel.refreshAllMantraStatuses()
+              if (protocolVoiceState.protocolId.isNotBlank()) {
+                chakraViewModel.openMantraStudio(protocolVoiceState.protocolId)
+              }
+            } else {
+              protocolViewModel.refreshProtocolVoiceStatus()
+              protocolViewModel.refreshCustomVoiceStatus()
+            }
           }
         },
         onPermissionResult = { granted, permanentlyDenied ->
@@ -887,8 +932,22 @@ fun TutaKillaApp(
         onToggleIntroVoice = { chakraViewModel.toggleIntroVoice(it) },
         onPreviewIntroVoice = { chakraViewModel.previewIntroVoice(it) },
         onOpenMantraStudio = { mantraId ->
-          chakraViewModel.openMantraStudio(mantraId)
-          navController.navigate(TutaKillaRoutes.MANTRA_STUDIO)
+          viewModel.refreshLicenseStatus()
+          if (!viewModel.licenseStatus.value.canUseVoice) {
+            chakraViewModel.stopAllPreviews()
+            initialLicensePlan = LicensePlan.PRO
+            navController.navigate(TutaKillaRoutes.LICENSE)
+          } else {
+            chakraViewModel.stopAllPreviews()
+            val mantra = chakraViewModel.findMantraById(mantraId)
+            protocolVoiceViewModel.openForMantra(
+              mantraId = mantra.id,
+              title = mantra.title,
+              emoji = chakraConfig.frequency.emoji,
+              mantra = mantra.text,
+            )
+            navController.navigate(TutaKillaRoutes.PROTOCOL_RECORDING)
+          }
         },
         onStartRecording = { chakraViewModel.startRecording() },
         onStopAndSaveRecording = { chakraViewModel.stopAndSaveRecording() },
@@ -1112,9 +1171,15 @@ fun TutaKillaApp(
             navController.popBackStack()
           }
           TutaKillaRoutes.PROTOCOL_RECORDING -> {
+            val wasMantra = protocolVoiceState.isMantra
+            val recordedId = protocolVoiceState.protocolId
             protocolVoiceViewModel.closeStudio()
             protocolViewModel.refreshProtocolVoiceStatus()
             protocolViewModel.refreshCustomVoiceStatus()
+            if (wasMantra) {
+              chakraViewModel.refreshAllMantraStatuses()
+              if (recordedId.isNotBlank()) chakraViewModel.openMantraStudio(recordedId)
+            }
             navController.popBackStack()
           }
           TutaKillaRoutes.CUSTOM_FREQ -> {

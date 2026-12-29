@@ -40,8 +40,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -122,6 +124,8 @@ fun CustomFrequencyScreen(
   onOpenSavedAiTreatment: (CustomFrequencyPreset) -> Unit = onApplyFavorite,
   onOpenRecordVoice: () -> Unit = {},
   onToggleVoicePreview: () -> Unit = {},
+  canSendToPatient: Boolean = true,
+  onSendToPatient: () -> Unit = {},
   onBack: () -> Unit,
 ) {
   BackHandler { onBack() }
@@ -777,6 +781,35 @@ fun CustomFrequencyScreen(
           text = "Iniciar sesión (${state.durationMinutes} min)",
           fontSize = 16.sp,
           fontWeight = FontWeight.Black,
+        )
+      }
+
+      OutlinedButton(
+        onClick = onSendToPatient,
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .height(48.dp)
+            .testTag("btn_custom_enviar_paciente"),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MoonAmber.copy(alpha = if (canSendToPatient) 0.7f else 0.45f)),
+      ) {
+        Icon(
+          imageVector = if (canSendToPatient) Icons.Rounded.QrCode2 else Icons.Rounded.Lock,
+          contentDescription = null,
+          tint = MoonGold,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(7.dp))
+        Text(
+          text =
+            if (canSendToPatient) "Enviar plan diario a usuario (QR)"
+            else "Enviar plan diario a usuario (QR) · PRO",
+          color = MoonGold,
+          fontSize = 12.5.sp,
+          fontWeight = FontWeight.Bold,
+          maxLines = 1,
         )
       }
 

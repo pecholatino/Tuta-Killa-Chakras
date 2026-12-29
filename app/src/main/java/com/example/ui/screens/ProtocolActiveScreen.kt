@@ -40,8 +40,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -109,6 +111,8 @@ fun ProtocolSessionScreen(
   onSaveTreatment: ((String) -> Unit)? = null,
   savedFeedbackMessage: String? = null,
   onStart: () -> Unit,
+  canSendToPatient: Boolean = true,
+  onSendToPatient: () -> Unit = {},
   onPause: () -> Unit,
   onResume: () -> Unit,
   onStopAndBack: () -> Unit,
@@ -497,6 +501,35 @@ fun ProtocolSessionScreen(
             color = Color.White,
             fontSize = 14.sp,
             fontWeight = FontWeight.Black,
+          )
+        }
+
+        OutlinedButton(
+          onClick = onSendToPatient,
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .minimumInteractiveComponentSize()
+              .height(48.dp)
+              .testTag("btn_ready_enviar_paciente"),
+          shape = RoundedCornerShape(14.dp),
+          border = BorderStroke(1.dp, MoonAmber.copy(alpha = if (canSendToPatient) 0.7f else 0.45f)),
+        ) {
+          Icon(
+            imageVector = if (canSendToPatient) Icons.Rounded.QrCode2 else Icons.Rounded.Lock,
+            contentDescription = null,
+            tint = MoonGold,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(7.dp))
+          Text(
+            text =
+              if (canSendToPatient) "Enviar plan diario a usuario (QR)"
+              else "Enviar plan diario a usuario (QR) · PRO",
+            color = MoonGold,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
           )
         }
       }

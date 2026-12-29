@@ -204,7 +204,7 @@ fun ProtocolVoiceRecordingScreen(
           contentAlignment = Alignment.Center,
         ) {
           Text(
-            text = "← Retornar al tratamiento",
+            text = if (studioState.isMantra) "← Retornar al mantra" else "← Retornar al tratamiento",
             color = Color.White,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,

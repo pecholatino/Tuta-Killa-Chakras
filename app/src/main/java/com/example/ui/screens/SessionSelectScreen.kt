@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -516,6 +517,34 @@ fun SessionSelectScreen(
           color = Color.White,
           fontSize = 14.sp,
           fontWeight = FontWeight.Black,
+        )
+      }
+
+      // Action Button 3: Enviar plan diario a usuario (QR)
+      OutlinedButton(
+        onClick = onOpenQrTest,
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .height(48.dp)
+            .testTag("btn_session_enviar_paciente"),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.7f)),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.QrCode2,
+          contentDescription = null,
+          tint = MoonGold,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(7.dp))
+        Text(
+          text = "Enviar plan diario a usuario (QR)",
+          color = MoonGold,
+          fontSize = 12.5.sp,
+          fontWeight = FontWeight.Bold,
+          maxLines = 1,
         )
       }
 

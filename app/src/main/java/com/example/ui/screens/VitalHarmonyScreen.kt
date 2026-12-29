@@ -100,7 +100,7 @@ import com.example.ui.theme.SuccessEmerald
 /**
  * Guided 5-step wizard for Armonización Vital:
  *   0 = Recorrido (7↑ / 9 tonos / 7↓)               -> Continuar
- *   1 = Voz y audio (+ Probar 4s + Iniciar)          -> Retornar | Siguiente
+ *   1 = Voz y audio (+ Probar 4s)                    -> Retornar | Siguiente
  *   2 = Modo de sonido (Puro / Binaural / 8D + 4s)   -> Retornar | Siguiente
  *   3 = Tiempos (min por chakra + total)             -> Retornar | Continuar
  *   4 = Resumen (parámetros + Iniciar + Enviar QR)   -> Retornar
@@ -279,7 +279,7 @@ fun VitalHarmonyScreen(
             }
           }
 
-          // ── STEP 2: VOZ Y AUDIO (exact CustomFrequencyScreen voice card + Probar 4s + Iniciar) ──
+          // ── STEP 2: VOZ Y AUDIO (exact CustomFrequencyScreen voice card + Probar 4s) ──
           1 -> {
             TutaSectionCard(title = "2. Acompañamiento con mi voz") {
               Row(
@@ -404,19 +404,6 @@ fun VitalHarmonyScreen(
                 }
               }
 
-              if (hasAnyMusic) {
-                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-                OutlinedButton(
-                  onClick = { onStartVitalSession(PlaybackMode.MUSIC) },
-                  modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().height(48.dp).testTag("btn_vital_iniciar_musica"),
-                  shape = RoundedCornerShape(12.dp),
-                  border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.7f)),
-                ) {
-                  Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color(0xFF6EE7B7), modifier = Modifier.size(17.dp))
-                  Spacer(modifier = Modifier.width(6.dp))
-                  Text("Iniciar con música y mantras", color = Color(0xFFA7F3D0), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                }
-              }
             }
 
             OutlinedButton(
@@ -440,17 +427,6 @@ fun VitalHarmonyScreen(
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
               )
-            }
-
-            Button(
-              onClick = { onStartVitalSession(PlaybackMode.SCREEN_ONLY) },
-              modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().height(52.dp).testTag("btn_vital_iniciar"),
-              shape = RoundedCornerShape(16.dp),
-              colors = ButtonDefaults.buttonColors(containerColor = HealingGreenDarkEnd, contentColor = Color.White),
-            ) {
-              Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
-              Spacer(modifier = Modifier.width(6.dp))
-              Text("Iniciar sesión ($totalMinutes min)", fontSize = 15.5.sp, fontWeight = FontWeight.Black)
             }
 
             TutaWizardNavRow(
@@ -669,6 +645,19 @@ fun VitalHarmonyScreen(
               Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
               Spacer(modifier = Modifier.width(6.dp))
               Text("Iniciar sesión ($totalMinutes min)", fontSize = 15.5.sp, fontWeight = FontWeight.Black)
+            }
+
+            if (hasAnyMusic) {
+              OutlinedButton(
+                onClick = { onStartVitalSession(PlaybackMode.MUSIC) },
+                modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().height(48.dp).testTag("btn_vital_iniciar_musica"),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.7f)),
+              ) {
+                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Color(0xFF6EE7B7), modifier = Modifier.size(17.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Iniciar con música y mantras", color = Color(0xFFA7F3D0), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+              }
             }
 
             OutlinedButton(
