@@ -388,36 +388,19 @@ fun QrTestScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
+                val qrTabFlash = com.example.ui.components.rememberSelectionFlash("qr_mode_flash")
                 listOf(
                   QrPayloadMode.APP_LINK to "QR Descarga App",
                   QrPayloadMode.CLIENT_CARD to "QR Ficha + Plan",
                 ).forEach { (mode, label) ->
-                  val active = qrPayloadMode == mode
-                  Surface(
-                    modifier =
-                      Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .clip(CircleShape)
-                        .clickable { qrPayloadMode = mode }
-                        .testTag("chip_qr_mode_${mode.name.lowercase()}"),
-                    shape = CircleShape,
-                    color = if (active) MoonGold else NightIndigoBg,
-                    border = BorderStroke(1.dp, if (active) MoonGold else Color.White.copy(alpha = 0.2f)),
-                  ) {
-                    Box(
-                      modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
-                      contentAlignment = Alignment.Center,
-                    ) {
-                      Text(
-                        text = label,
-                        color = if (active) DeepNightCard else CreamText,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                      )
-                    }
-                  }
+                  com.example.ui.components.TutaOptionPill(
+                    label = label,
+                    selected = qrPayloadMode == mode,
+                    flashProgress = qrTabFlash,
+                    onClick = { qrPayloadMode = mode },
+                    modifier = Modifier.weight(1f),
+                    testTag = "chip_qr_mode_${mode.name.lowercase()}",
+                  )
                 }
               }
             } else {

@@ -758,6 +758,7 @@ fun TutaKillaApp(
         introVoiceEnabled = introVoiceEnabled,
         introVoiceState = introVoiceState,
         hasCustomIntroAudio = hasCustomIntroAudio,
+        soundPreviewState = chakraSoundPreviewState,
         onSelectJourneyMode = { chakraViewModel.selectVitalJourneyMode(it) },
         onSelectMinutesPerChakra = { chakraViewModel.selectVitalMinutesPerChakra(it) },
         onSelectAudioStyle = { chakraViewModel.selectVitalAudioStyle(it) },
@@ -767,6 +768,17 @@ fun TutaKillaApp(
         onPreviewIntroVoice = { chakraViewModel.previewIntroVoice(it) },
         onImportCustomIntroAudio = { chakraViewModel.importCustomIntroAudio(it) },
         onDeleteCustomIntroAudio = { chakraViewModel.deleteCustomIntroAudio() },
+        onToggleSoundPreview = {
+          viewModel.stopTherapySession()
+          viewModel.stopPreviewPlayback()
+          val firstFreq = vitalConfig.journeyMode.sequence().first()
+          chakraViewModel.toggleSoundPreview(
+            frequency = firstFreq,
+            audioStyle = vitalConfig.audioStyle,
+            binauralPreset = vitalConfig.binauralPreset,
+            spatial8DSpeed = vitalConfig.spatial8DSpeed,
+          )
+        },
         onSendToPatient = {
           chakraViewModel.stopAllPreviews()
           clientViewModel.setRecommendedPlanHint(
@@ -809,6 +821,8 @@ fun TutaKillaApp(
         mantraMusicSet = mantraMusicSet,
         onSelectFrequency = { freq ->
           chakraViewModel.selectChakraFrequency(freq)
+          val defaultMantra = com.example.model.ChakraCatalog.defaultMantraFor(freq)
+          chakraViewModel.openMantraStudio(defaultMantra.id)
           navController.navigate(TutaKillaRoutes.CHAKRA_CONFIG)
         },
         onOpenVitalHarmony = {
@@ -842,6 +856,9 @@ fun TutaKillaApp(
       val isPlayingMusicPreview =
         chakraPreviewState.playingMantraId == selectedMantra.id &&
           chakraPreviewState.playingKind == AudioKind.MUSIC
+      LaunchedEffect(selectedMantra.id) {
+        chakraViewModel.openMantraStudio(selectedMantra.id)
+      }
       ChakraConfigScreen(
         config = chakraConfig,
         selectedMantra = selectedMantra,
@@ -855,17 +872,47 @@ fun TutaKillaApp(
         previewProgress = chakraPreviewState.progress,
         introVoiceEnabled = introVoiceEnabled,
         introVoiceState = introVoiceState,
+        studioState = chakraStudioState,
+        soundPreviewState = chakraSoundPreviewState,
         onSelectAudioStyle = { chakraViewModel.selectChakraAudioStyle(it) },
         onSelectBinauralPreset = { chakraViewModel.selectChakraBinauralPreset(it) },
         onSelect8DSpeed = { chakraViewModel.selectChakra8DSpeed(it) },
         onSelectDuration = { chakraViewModel.selectChakraDuration(it) },
         onSelectVoiceRepeat = { chakraViewModel.selectChakraVoiceRepeat(it) },
-        onSelectMantra = { chakraViewModel.selectChakraMantraId(it) },
+        onSelectMantra = { mantraId ->
+          chakraViewModel.selectChakraMantraId(mantraId)
+          chakraViewModel.openMantraStudio(mantraId)
+        },
+        onToggleUseRecordedVoice = { chakraViewModel.toggleChakraUseRecordedVoice(it) },
         onToggleIntroVoice = { chakraViewModel.toggleIntroVoice(it) },
         onPreviewIntroVoice = { chakraViewModel.previewIntroVoice(it) },
         onOpenMantraStudio = { mantraId ->
           chakraViewModel.openMantraStudio(mantraId)
           navController.navigate(TutaKillaRoutes.MANTRA_STUDIO)
+        },
+        onStartRecording = { chakraViewModel.startRecording() },
+        onStopAndSaveRecording = { chakraViewModel.stopAndSaveRecording() },
+        onCancelRecording = { chakraViewModel.cancelRecording() },
+        onImportAudio = { kind, uri -> chakraViewModel.importMantraAudio(kind, uri) },
+        onDeleteAudio = { kind -> chakraViewModel.deleteMantraAudio(kind) },
+        onPermissionResult = { granted, permanentlyDenied ->
+          if (!granted) {
+            chakraViewModel.showMicrophonePermissionHelp(permanentlyDenied)
+          }
+        },
+        onPermissionGrantedOnResume = {
+          chakraViewModel.dismissPermissionHelp()
+          chakraViewModel.startRecording()
+        },
+        onToggleSoundPreview = {
+          viewModel.stopTherapySession()
+          viewModel.stopPreviewPlayback()
+          chakraViewModel.toggleSoundPreview(
+            frequency = chakraConfig.frequency,
+            audioStyle = chakraConfig.audioStyle,
+            binauralPreset = chakraConfig.binauralPreset,
+            spatial8DSpeed = chakraConfig.spatial8DSpeed,
+          )
         },
         onToggleVoicePreview = {
           chakraViewModel.toggleMantraPreview(selectedMantra.id, AudioKind.VOICE)
@@ -917,11 +964,13 @@ fun TutaKillaApp(
         mantraVoiceSet = mantraVoiceSet,
         mantraMusicSet = mantraMusicSet,
         onOpenMantraStudio = { mantra ->
+          chakraViewModel.selectMantraForChakra(mantra)
           chakraViewModel.openMantraStudio(mantra.id)
-          navController.navigate(TutaKillaRoutes.MANTRA_STUDIO)
+          navController.navigate(TutaKillaRoutes.CHAKRA_CONFIG)
         },
         onUseMantraInSession = { mantra ->
           chakraViewModel.selectMantraForChakra(mantra)
+          chakraViewModel.openMantraStudio(mantra.id)
           navController.navigate(TutaKillaRoutes.CHAKRA_CONFIG)
         },
         onCreateCustomMantra = { title, tag, text, meaning ->

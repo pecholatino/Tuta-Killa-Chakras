@@ -1,7 +1,18 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,11 +41,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
@@ -51,21 +67,33 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.audio.IntroVoiceUiState
 import com.example.audio.SoundModeEngine
 import com.example.model.BinauralWavePreset
@@ -74,8 +102,19 @@ import com.example.model.IntroVoiceKey
 import com.example.model.MantraItem
 import com.example.model.PlaybackMode
 import com.example.model.Spatial8DSpeed
+import com.example.ui.AudioKind
 import com.example.ui.ChakraSessionConfig
+import com.example.ui.ChakraSoundPreviewState
+import com.example.ui.MantraStudioState
+import com.example.ui.StudioPhase
 import com.example.ui.components.ChakraTopBar
+import com.example.ui.components.TutaOptionPill
+import com.example.ui.components.TutaSectionCard
+import com.example.ui.components.TutaSelectableRowCard
+import com.example.ui.components.TutaSummaryRow
+import com.example.ui.components.TutaWizardNavRow
+import com.example.ui.components.TutaWizardStepBar
+import com.example.ui.components.rememberSelectionFlash
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
@@ -88,6 +127,13 @@ import com.example.ui.theme.RecordCoral
 import com.example.ui.theme.SlateCardSurface
 import com.example.ui.theme.SuccessEmerald
 
+/**
+ * Unified 4-step guided wizard shared by "7 Chakras y Solfeggio" and "Mantras y Mi Voz":
+ *   0 = Voz y audio (exact CustomFrequencyScreen voice card + Probar 4s + Iniciar) -> Retornar | Siguiente
+ *   1 = Modo de sonido (Puro / Binaural / 8D + Probar 4s)                           -> Retornar | Siguiente
+ *   2 = Tiempos (duración + repetición voz + voz guía)                              -> Retornar | Continuar
+ *   3 = Resumen (parámetros elegidos + Iniciar sesión + Enviar QR)                  -> Retornar
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChakraConfigScreen(
@@ -103,15 +149,26 @@ fun ChakraConfigScreen(
   previewProgress: Float,
   introVoiceEnabled: Boolean,
   introVoiceState: IntroVoiceUiState,
+  studioState: MantraStudioState = MantraStudioState(),
+  soundPreviewState: ChakraSoundPreviewState = ChakraSoundPreviewState(),
   onSelectAudioStyle: (ChakraAudioStyle) -> Unit,
   onSelectBinauralPreset: (BinauralWavePreset) -> Unit,
   onSelect8DSpeed: (Spatial8DSpeed) -> Unit,
   onSelectDuration: (Int) -> Unit,
   onSelectVoiceRepeat: (Int) -> Unit,
   onSelectMantra: (String) -> Unit,
+  onToggleUseRecordedVoice: (Boolean) -> Unit = {},
   onToggleIntroVoice: (Boolean) -> Unit,
   onPreviewIntroVoice: (IntroVoiceKey) -> Unit,
   onOpenMantraStudio: (String) -> Unit,
+  onStartRecording: () -> Unit = {},
+  onStopAndSaveRecording: () -> Unit = {},
+  onCancelRecording: () -> Unit = {},
+  onImportAudio: (AudioKind, Uri) -> Unit = { _, _ -> },
+  onDeleteAudio: (AudioKind) -> Unit = {},
+  onPermissionResult: (granted: Boolean, permanentlyDenied: Boolean) -> Unit = { _, _ -> },
+  onPermissionGrantedOnResume: () -> Unit = {},
+  onToggleSoundPreview: () -> Unit = {},
   onToggleVoicePreview: () -> Unit,
   onToggleMusicPreview: () -> Unit,
   onUpgradeToPro: () -> Unit,
@@ -119,16 +176,96 @@ fun ChakraConfigScreen(
   onStartSession: (PlaybackMode) -> Unit,
   onBack: () -> Unit,
 ) {
-  BackHandler { onBack() }
+  var currentStep by remember { mutableIntStateOf(0) }
+  var showMantraPicker by remember { mutableStateOf(false) }
+  var showProUpgradeDialog by remember { mutableStateOf(false) }
+  var deleteConfirmKind by remember { mutableStateOf<AudioKind?>(null) }
+  var hasRequestedMicOnce by remember { mutableStateOf(false) }
 
+  val flashProgress = rememberSelectionFlash("chakra_wizard_flash")
+  val context = LocalContext.current
+  val lifecycleOwner = LocalLifecycleOwner.current
+
+  val isRecordingNow = studioState.phase == StudioPhase.RECORDING
   val freq = config.frequency
-  val hasSelectedVoice = mantraVoiceSet.contains(selectedMantra.id)
-  val hasAnyMusic = mantraMusicSet.contains(selectedMantra.id) || mantraMusicSet.isNotEmpty()
+  val hasSelectedVoice = mantraVoiceSet.contains(selectedMantra.id) || studioState.hasExistingVoice
+  val hasSelectedMusic = mantraMusicSet.contains(selectedMantra.id) || studioState.hasExistingMusic
   val comfortGainPct = (SoundModeEngine.comfortGainForHz(freq.hz.toDouble()) * 100).toInt()
   val introKey = IntroVoiceKey.forChakra(config.audioStyle, isVitalJourney = false)
 
-  var showMantraPicker by remember { mutableStateOf(false) }
-  var showProUpgradeDialog by remember { mutableStateOf(false) }
+  fun handleStepBack() {
+    if (isRecordingNow) {
+      onCancelRecording()
+    } else if (currentStep > 0) {
+      currentStep -= 1
+    } else {
+      onBack()
+    }
+  }
+
+  BackHandler { handleStepBack() }
+
+  val micPermissionLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+      if (isGranted) {
+        onStartRecording()
+      } else {
+        val activity = context.findWizardActivity()
+        val canAskAgain =
+          activity != null &&
+            ActivityCompat.shouldShowRequestPermissionRationale(
+              activity,
+              Manifest.permission.RECORD_AUDIO,
+            )
+        onPermissionResult(false, hasRequestedMicOnce && !canAskAgain)
+      }
+    }
+
+  val audioImportLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      if (uri != null) onImportAudio(AudioKind.MUSIC, uri)
+    }
+
+  DisposableEffect(lifecycleOwner, studioState.phase) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME && studioState.phase == StudioPhase.PERMISSION_NEEDED) {
+        val granted =
+          ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) onPermissionGrantedOnResume()
+      }
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
+
+  fun requestMicOrRecord() {
+    if (!canUseVoice) {
+      showProUpgradeDialog = true
+      return
+    }
+    val granted =
+      ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+    if (granted) {
+      onStartRecording()
+    } else {
+      hasRequestedMicOnce = true
+      micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+  }
+
+  fun launchBestPlaybackMode() {
+    val mode =
+      when {
+        config.useRecordedVoice && hasSelectedVoice && canUseVoice -> PlaybackMode.VOICE
+        hasSelectedMusic && !config.useRecordedVoice -> PlaybackMode.MUSIC
+        else -> PlaybackMode.SCREEN_ONLY
+      }
+    onStartSession(mode)
+  }
+
+  val wizardSteps = remember { listOf("1. Voz", "2. Sonido", "3. Tiempo", "4. Listo") }
 
   Box(
     modifier =
@@ -147,7 +284,7 @@ fun ChakraConfigScreen(
       ChakraTopBar(
         backLabel = "Atrás",
         backTestTag = "btn_chakra_cfg_volver",
-        onBack = onBack,
+        onBack = ::handleStepBack,
       )
 
       Column(
@@ -155,713 +292,808 @@ fun ChakraConfigScreen(
           Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        // Centered header mirroring CustomFrequencyScreen
+        // Compact centered header
         Column(
           modifier = Modifier.fillMaxWidth(),
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Box(
+              modifier =
+                Modifier
+                  .size(9.dp)
+                  .clip(CircleShape)
+                  .background(freq.color)
+            )
+            Text(
+              text = "${freq.hz} Hz · ${freq.spanishName}",
+              fontSize = 18.sp,
+              fontWeight = FontWeight.Black,
+              color = MoonGold,
+              textAlign = TextAlign.Center,
+            )
+          }
           Text(
-            text = "${freq.hz} Hz • ${freq.spanishName}",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Black,
-            color = MoonGold,
-            textAlign = TextAlign.Center,
-          )
-          Text(
-            text = "${freq.sanskritName} · ${freq.purpose}",
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
+            text = "${selectedMantra.title} · Nivel suave $comfortGainPct%",
+            fontSize = 11.5.sp,
             color = CreamText.copy(alpha = 0.85f),
             textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
 
-        // 1. Frequency & Active Mantra Card
-        ConfigSectionCard(title = "1. Frecuencia y mantra activo") {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
+        // Sleek flashing wizard step bar
+        TutaWizardStepBar(
+          steps = wizardSteps,
+          currentStep = currentStep,
+          flashProgress = flashProgress,
+          onStepClick = { if (!isRecordingNow) currentStep = it },
+        )
+
+        when (currentStep) {
+          // ── STEP 1: VOZ Y AUDIO (exact CustomFrequencyScreen voice card + Probar 4s + Iniciar) ──
+          0 -> {
+            // Compact mantra preview chip with optional switcher
             Surface(
-              shape = CircleShape,
-              color = NightIndigoBg,
-              border = BorderStroke(1.dp, freq.color.copy(alpha = 0.72f)),
+              modifier = Modifier.fillMaxWidth(),
+              shape = RoundedCornerShape(14.dp),
+              color = DeepNightCard,
+              border = BorderStroke(1.dp, freq.color.copy(alpha = 0.42f)),
             ) {
               Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
-                Box(
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                  Text(
+                    text = "MANTRA ACTIVO · ${selectedMantra.bijaOrTag}",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MutedLavender,
+                  )
+                  Text(
+                    text = "“${selectedMantra.text}”",
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontStyle = FontStyle.Italic,
+                    color = MoonGold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+                OutlinedButton(
+                  onClick = { showMantraPicker = true },
                   modifier =
                     Modifier
-                      .size(9.dp)
-                      .clip(CircleShape)
-                      .background(freq.color)
-                )
-                Text(
-                  text = "${freq.hz} Hz · ${freq.sanskritName}",
-                  color = Color.White,
-                  fontSize = 11.5.sp,
-                  fontWeight = FontWeight.Bold,
-                )
+                      .minimumInteractiveComponentSize()
+                      .height(48.dp)
+                      .testTag("btn_cambiar_mantra"),
+                  shape = RoundedCornerShape(12.dp),
+                  border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.55f)),
+                  contentPadding = PaddingValues(horizontal = 10.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.SwapHoriz,
+                    contentDescription = "Cambiar mantra",
+                    tint = MoonGold,
+                    modifier = Modifier.size(16.dp),
+                  )
+                }
               }
             }
 
-            Surface(
-              shape = CircleShape,
-              color = NightIndigoBg,
-              border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.45f)),
-            ) {
-              Text(
-                text = "${config.durationMinutes} min · $comfortGainPct%",
-                color = MoonGold,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-              )
-            }
-          }
-
-          Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            color = NightIndigoBg,
-            border = BorderStroke(1.dp, freq.color.copy(alpha = 0.45f)),
-          ) {
-            Column(
-              modifier = Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-              Text(
-                text = "MANTRA ACTIVO · ${selectedMantra.bijaOrTag}",
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.7.sp,
-                color = MutedLavender,
-                textAlign = TextAlign.Center,
-              )
-              Text(
-                text = "“${selectedMantra.text}”",
-                fontSize = 15.sp,
-                lineHeight = 21.sp,
-                fontWeight = FontWeight.ExtraBold,
-                fontStyle = FontStyle.Italic,
-                color = MoonGold,
-                textAlign = TextAlign.Center,
-              )
-            }
-          }
-
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            OutlinedButton(
-              onClick = { showMantraPicker = true },
-              modifier =
-                Modifier
-                  .weight(1f)
-                  .minimumInteractiveComponentSize()
-                  .height(48.dp)
-                  .testTag("btn_cambiar_mantra"),
-              shape = RoundedCornerShape(14.dp),
-              border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.65f)),
-              contentPadding = PaddingValues(horizontal = 8.dp),
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.SwapHoriz,
-                contentDescription = null,
-                tint = MoonGold,
-                modifier = Modifier.size(17.dp),
-              )
-              Spacer(modifier = Modifier.width(5.dp))
-              Text(
-                text = "Cambiar mantra",
-                color = MoonGold,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
-
-            OutlinedButton(
-              onClick = {
-                if (canUseVoice) onOpenMantraStudio(selectedMantra.id)
-                else showProUpgradeDialog = true
-              },
-              modifier =
-                Modifier
-                  .weight(1f)
-                  .minimumInteractiveComponentSize()
-                  .height(48.dp)
-                  .testTag("btn_chakra_cfg_grabar"),
-              shape = RoundedCornerShape(14.dp),
-              border =
-                BorderStroke(
-                  1.2.dp,
-                  if (canUseVoice) RecordCoral.copy(alpha = 0.85f)
-                  else MoonAmber.copy(alpha = 0.5f),
-                ),
-              contentPadding = PaddingValues(horizontal = 8.dp),
-            ) {
-              Icon(
-                imageVector = if (canUseVoice) Icons.Rounded.Mic else Icons.Rounded.Lock,
-                contentDescription = null,
-                tint = if (canUseVoice) RecordCoral else MoonGoldWarm,
-                modifier = Modifier.size(16.dp),
-              )
-              Spacer(modifier = Modifier.width(5.dp))
-              Text(
-                text = if (canUseVoice) "Estudio / Audio" else "Voz (PRO)",
-                color = if (canUseVoice) Color(0xFFFFD5DC) else MoonGoldWarm,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
-          }
-        }
-
-        // 2. Sound Mode Card (matches CustomFrequencyScreen section 2)
-        ConfigSectionCard(title = "2. Tipo de sonido (Motor 3 modos)") {
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChakraAudioStyle.entries.forEach { style ->
-              val active = config.audioStyle == style
-              Surface(
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { onSelectAudioStyle(style) }
-                    .testTag("opt_audio_${style.name.lowercase()}"),
-                shape = RoundedCornerShape(14.dp),
-                color = if (active) SlateCardSurface else NightIndigoBg,
-                border =
-                  BorderStroke(
-                    if (active) 1.6.dp else 1.dp,
-                    if (active) MoonGold else Color.White.copy(alpha = 0.14f),
-                  ),
+            // EXACT format copied from CustomFrequencyScreen section 6
+            TutaSectionCard(title = "1. Acompañamiento con mi voz") {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
               ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.SpaceBetween,
+                val isVoiceActive = config.useRecordedVoice
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                  Text(
+                    text =
+                      if (hasSelectedVoice) "Reproducir mi voz grabada"
+                      else "Acompañar con mi voz",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isVoiceActive) Color.White else Color.White.copy(alpha = 0.45f),
+                  )
+                  Text(
+                    text =
+                      if (hasSelectedVoice) "Tu voz grabada lista con fade suave"
+                      else "Fade suave + silencio limpio al reproducir",
+                    fontSize = 11.sp,
+                    color = if (isVoiceActive) MutedLavender else MutedLavender.copy(alpha = 0.45f),
+                  )
+                }
+                Switch(
+                  checked = config.useRecordedVoice,
+                  onCheckedChange = onToggleUseRecordedVoice,
+                  modifier = Modifier.testTag("switch_chakra_use_voice"),
+                  colors =
+                    SwitchDefaults.colors(
+                      checkedThumbColor = NightIndigoBg,
+                      checkedTrackColor = MoonGold,
+                    ),
+                )
+              }
+
+              if (!canUseVoice) {
+                OutlinedButton(
+                  onClick = { showProUpgradeDialog = true },
+                  modifier =
+                    Modifier
+                      .fillMaxWidth()
+                      .minimumInteractiveComponentSize()
+                      .height(48.dp)
+                      .testTag("btn_chakra_cfg_grabar"),
+                  shape = RoundedCornerShape(14.dp),
+                  border = BorderStroke(1.2.dp, MoonAmber.copy(alpha = 0.65f)),
                 ) {
-                  Column(modifier = Modifier.weight(1f)) {
+                  Icon(Icons.Rounded.Lock, contentDescription = null, tint = MoonGoldWarm, modifier = Modifier.size(17.dp))
+                  Spacer(modifier = Modifier.width(6.dp))
+                  Text("Grabar mi voz (Plan PRO)", color = MoonGoldWarm, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+              } else if (studioState.phase == StudioPhase.PERMISSION_NEEDED) {
+                Surface(
+                  modifier = Modifier.fillMaxWidth(),
+                  shape = RoundedCornerShape(12.dp),
+                  color = NightIndigoBg,
+                  border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.45f)),
+                ) {
+                  Column(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                  ) {
                     Text(
-                      text = style.title,
-                      fontSize = 13.5.sp,
+                      text =
+                        if (studioState.isPermissionPermanentlyDenied) "Micrófono bloqueado en Ajustes"
+                        else "Permiso de micrófono necesario para grabar",
+                      fontSize = 12.5.sp,
                       fontWeight = FontWeight.Bold,
-                      color = if (active) MoonGold else Color.White,
+                      color = MoonGold,
+                      textAlign = TextAlign.Center,
                     )
+                    if (studioState.isPermissionPermanentlyDenied) {
+                      OutlinedButton(
+                        onClick = {
+                          context.startActivity(
+                            Intent(
+                              Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                              Uri.fromParts("package", context.packageName, null),
+                            )
+                          )
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MoonGoldWarm),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                      ) {
+                        Icon(Icons.Rounded.Settings, contentDescription = null, tint = MoonGoldWarm, modifier = Modifier.size(17.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Abrir Ajustes", color = MoonGoldWarm, fontWeight = FontWeight.Bold)
+                      }
+                    } else {
+                      OutlinedButton(
+                        onClick = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.3.dp, RecordCoral),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                      ) {
+                        Icon(Icons.Rounded.Mic, contentDescription = null, tint = RecordCoral, modifier = Modifier.size(17.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Permitir micrófono", color = Color(0xFFFFD5DC), fontWeight = FontWeight.Bold)
+                      }
+                    }
+                  }
+                }
+              } else if (isRecordingNow) {
+                InlineWaveformStrip(amplitudes = studioState.amplitudes)
+                val totalSecs = (studioState.elapsedMs / 1000L).toInt()
+                Text(
+                  text = "${(totalSecs / 60).toString().padStart(2, '0')}:${(totalSecs % 60).toString().padStart(2, '0')} · Recitando...",
+                  modifier = Modifier.fillMaxWidth(),
+                  textAlign = TextAlign.Center,
+                  style =
+                    TextStyle(
+                      fontSize = 16.sp,
+                      fontWeight = FontWeight.Black,
+                      fontFeatureSettings = "tnum",
+                      color = Color.White,
+                    ),
+                )
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  OutlinedButton(
+                    onClick = onCancelRecording,
+                    modifier = Modifier.weight(0.8f).minimumInteractiveComponentSize().height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.5f)),
+                  ) {
+                    Text("Cancelar", color = MutedLavender, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                  }
+                  Button(
+                    onClick = onStopAndSaveRecording,
+                    modifier =
+                      Modifier
+                        .weight(1.3f)
+                        .minimumInteractiveComponentSize()
+                        .height(48.dp)
+                        .testTag("btn_chakra_detener_grabar"),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = HealingGreenDarkEnd),
+                  ) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Guardar voz", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                  }
+                }
+              } else if (hasSelectedVoice) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  OutlinedButton(
+                    onClick = { requestMicOrRecord() },
+                    modifier =
+                      Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .height(50.dp)
+                        .testTag("btn_chakra_regravar_voz"),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, SuccessEmerald),
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                  ) {
+                    Icon(Icons.Rounded.Mic, contentDescription = null, tint = SuccessEmerald, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text("Regrabar voz", color = Color(0xFFA7F3D0), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                  }
+
+                  Button(
+                    onClick = onToggleVoicePreview,
+                    modifier =
+                      Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .height(50.dp)
+                        .testTag("btn_chakra_oir_voz"),
+                    shape = RoundedCornerShape(14.dp),
+                    colors =
+                      ButtonDefaults.buttonColors(
+                        containerColor = if (isPlayingVoicePreview) RecordCoral else SuccessEmerald,
+                        contentColor = Color.White,
+                      ),
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                  ) {
+                    Icon(
+                      imageVector = if (isPlayingVoicePreview) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                      contentDescription = null,
+                      modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
                     Text(
-                      text = style.subtitle,
-                      fontSize = 11.sp,
-                      color = if (active) CreamText else MutedLavender,
+                      text = if (isPlayingVoicePreview) "Detener" else "Escuchar voz",
+                      fontSize = 11.5.sp,
+                      fontWeight = FontWeight.Bold,
+                      maxLines = 1,
                     )
                   }
-                  if (active) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Surface(shape = CircleShape, color = MoonGold) {
+
+                  OutlinedButton(
+                    onClick = { deleteConfirmKind = AudioKind.VOICE },
+                    modifier = Modifier.minimumInteractiveComponentSize().height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, RecordCoral.copy(alpha = 0.6f)),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                  ) {
+                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Borrar voz", tint = Color(0xFFFCA5A5), modifier = Modifier.size(18.dp))
+                  }
+                }
+
+                if (isPlayingVoicePreview) {
+                  LinearProgressIndicator(
+                    progress = { previewProgress },
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
+                    color = MoonGold,
+                    trackColor = Color.White.copy(alpha = 0.14f),
+                  )
+                }
+              } else {
+                OutlinedButton(
+                  onClick = { requestMicOrRecord() },
+                  modifier =
+                    Modifier
+                      .fillMaxWidth()
+                      .minimumInteractiveComponentSize()
+                      .height(48.dp)
+                      .testTag("btn_chakra_cfg_grabar"),
+                  shape = RoundedCornerShape(14.dp),
+                  border = BorderStroke(1.5.dp, RecordCoral.copy(alpha = 0.85f)),
+                ) {
+                  Icon(Icons.Rounded.Mic, contentDescription = null, tint = RecordCoral, modifier = Modifier.size(18.dp))
+                  Spacer(modifier = Modifier.width(6.dp))
+                  Text("Grabar mi voz", color = Color(0xFFFFD5DC), fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                }
+              }
+
+              studioState.errorMessage?.let { err ->
+                Text(
+                  text = err,
+                  color = Color(0xFFFFB4AB),
+                  fontSize = 11.5.sp,
+                  textAlign = TextAlign.Center,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              }
+
+              if (!isRecordingNow) {
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  OutlinedButton(
+                    onClick = { audioImportLauncher.launch(arrayOf("audio/*")) },
+                    modifier = Modifier.weight(1f).minimumInteractiveComponentSize().height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.45f)),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                  ) {
+                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = MoonGoldWarm, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                      text = if (hasSelectedMusic) "Cambiar MP3" else "Subir audio MP3",
+                      color = MoonGoldWarm,
+                      fontSize = 11.5.sp,
+                      fontWeight = FontWeight.Bold,
+                      maxLines = 1,
+                    )
+                  }
+
+                  if (hasSelectedMusic) {
+                    OutlinedButton(
+                      onClick = onToggleMusicPreview,
+                      modifier =
+                        Modifier
+                          .minimumInteractiveComponentSize()
+                          .height(48.dp)
+                          .testTag("btn_chakra_oir_musica"),
+                      shape = RoundedCornerShape(12.dp),
+                      border = BorderStroke(1.dp, if (isPlayingMusicPreview) RecordCoral else SuccessEmerald),
+                      contentPadding = PaddingValues(horizontal = 12.dp),
+                    ) {
+                      Icon(
+                        imageVector = if (isPlayingMusicPreview) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = if (isPlayingMusicPreview) RecordCoral else Color(0xFF6EE7B7),
+                        modifier = Modifier.size(16.dp),
+                      )
+                      Spacer(modifier = Modifier.width(3.dp))
                       Text(
-                        text = "Activo",
-                        color = NightIndigoBg,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        text = if (isPlayingMusicPreview) "Parar" else "Oír",
+                        color = if (isPlayingMusicPreview) RecordCoral else Color(0xFFA7F3D0),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
                       )
                     }
                   }
                 }
               }
             }
-          }
 
-          when (config.audioStyle) {
-            ChakraAudioStyle.SOLFEGGIO_BINAURAL -> {
-              val (fL, fR) =
-                SoundModeEngine.binauralFrequencies(freq.hz.toDouble(), config.binauralPreset.beatHz)
-              Spacer(modifier = Modifier.height(2.dp))
-              Text(
-                text = "Pulso binaural · Izq: ${"%.2f".format(fL)} Hz  |  Der: ${"%.2f".format(fR)} Hz",
-                fontSize = 11.sp,
-                color = MutedLavender,
-              )
-              FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-              ) {
-                BinauralWavePreset.entries.forEach { preset ->
-                  ConfigPill(
-                    label = preset.label,
-                    selected = config.binauralPreset == preset,
-                    onClick = { onSelectBinauralPreset(preset) },
-                    testTag = "opt_binaural_${preset.name.lowercase()}",
-                  )
-                }
-              }
-            }
-            ChakraAudioStyle.SOLFEGGIO_8D -> {
-              Spacer(modifier = Modifier.height(2.dp))
-              Text(
-                text = "Velocidad de órbita 360° (usa audífonos):",
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = MoonGoldWarm,
-              )
-              FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-              ) {
-                Spatial8DSpeed.entries.forEach { speed ->
-                  ConfigPill(
-                    label = speed.label,
-                    selected = config.spatial8DSpeed == speed,
-                    onClick = { onSelect8DSpeed(speed) },
-                    testTag = "opt_8d_${speed.name.lowercase()}",
-                  )
-                }
-              }
-            }
-            ChakraAudioStyle.PURE_SOLFEGGIO -> {
-              Text(
-                text = "Onda senoidal exacta en ambos oídos (${freq.hz} Hz). Ideal con o sin audífonos.",
-                fontSize = 11.sp,
-                color = MutedLavender,
-              )
-            }
-          }
-        }
-
-        // 3. Duration Card
-        ConfigSectionCard(title = "3. Duración de la sesión") {
-          FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            listOf(5, 10, 15, 20, 30).forEach { mins ->
-              ConfigPill(
-                label = "$mins min",
-                selected = config.durationMinutes == mins,
-                onClick = { onSelectDuration(mins) },
-                testTag = "opt_dur_$mins",
-              )
-            }
-          }
-        }
-
-        // 4. Voice & Audio Accompaniment Card (matches CustomFrequencyScreen section 6)
-        ConfigSectionCard(title = "4. Acompañamiento con mi voz y audio") {
-          // Intro/closing voice guide switch
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-          ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-              Text(
-                text = "Voz guía al iniciar y cerrar",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (introVoiceEnabled) Color.White else Color.White.copy(alpha = 0.55f),
-              )
-              Text(
-                text =
-                  when (introVoiceState) {
-                    is IntroVoiceUiState.Preparing -> "Preparando voz guía..."
-                    is IntroVoiceUiState.Speaking -> introVoiceState.detail
-                    is IntroVoiceUiState.Error -> introVoiceState.message
-                    IntroVoiceUiState.Idle -> introKey.soundDescriptor
-                  },
-                fontSize = 11.sp,
-                color =
-                  when (introVoiceState) {
-                    is IntroVoiceUiState.Error -> Color(0xFFFFB4AB)
-                    is IntroVoiceUiState.Preparing, is IntroVoiceUiState.Speaking -> MoonGold
-                    IntroVoiceUiState.Idle -> MutedLavender
-                  },
-              )
-            }
-            if (introVoiceEnabled) {
-              OutlinedButton(
-                onClick = { onPreviewIntroVoice(introKey) },
-                modifier =
-                  Modifier
-                    .minimumInteractiveComponentSize()
-                    .height(48.dp)
-                    .padding(end = 6.dp)
-                    .testTag("btn_chakra_preview_intro_voice"),
-                shape = CircleShape,
-                border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.8f)),
-                contentPadding = PaddingValues(horizontal = 10.dp),
-              ) {
-                Text(
-                  text = if (introVoiceState is IntroVoiceUiState.Speaking) "Parar" else "Oír",
-                  fontSize = 11.5.sp,
-                  fontWeight = FontWeight.Bold,
-                  color = Color(0xFFA7F3D0),
-                )
-              }
-            }
-            Switch(
-              checked = introVoiceEnabled,
-              onCheckedChange = onToggleIntroVoice,
-              modifier = Modifier.testTag("switch_chakra_intro_voice"),
-              colors =
-                SwitchDefaults.colors(
-                  checkedThumbColor = NightIndigoBg,
-                  checkedTrackColor = MoonGold,
-                ),
-            )
-          }
-
-          HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
-
-          // Recorded mantra voice row
-          if (canUseVoice && hasSelectedVoice) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Text(
-                text = "Repetir mi voz cada:",
-                fontSize = 11.5.sp,
-                color = MutedLavender,
-              )
-              Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(20, 30, 45).forEach { sec ->
-                  ConfigPill(
-                    label = "${sec}s",
-                    selected = config.voiceRepeatSeconds == sec,
-                    onClick = { onSelectVoiceRepeat(sec) },
-                    testTag = "opt_voice_repeat_$sec",
-                  )
-                }
-              }
-            }
-
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              OutlinedButton(
-                onClick = { onOpenMantraStudio(selectedMantra.id) },
-                modifier =
-                  Modifier
-                    .weight(1f)
-                    .minimumInteractiveComponentSize()
-                    .height(48.dp)
-                    .testTag("btn_chakra_regravar_voz"),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.2.dp, SuccessEmerald),
-                contentPadding = PaddingValues(horizontal = 6.dp),
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.Mic,
-                  contentDescription = null,
-                  tint = SuccessEmerald,
-                  modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                  text = "Editar voz",
-                  color = Color(0xFFA7F3D0),
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Bold,
-                  maxLines = 1,
-                )
-              }
-
-              OutlinedButton(
-                onClick = onToggleVoicePreview,
-                modifier =
-                  Modifier
-                    .weight(1f)
-                    .minimumInteractiveComponentSize()
-                    .height(48.dp)
-                    .testTag("btn_chakra_oir_voz"),
-                shape = RoundedCornerShape(14.dp),
-                border =
-                  BorderStroke(
-                    1.2.dp,
-                    if (isPlayingVoicePreview) RecordCoral else MoonGoldWarm,
-                  ),
-                contentPadding = PaddingValues(horizontal = 6.dp),
-              ) {
-                Icon(
-                  imageVector = if (isPlayingVoicePreview) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
-                  contentDescription = null,
-                  tint = if (isPlayingVoicePreview) RecordCoral else MoonGoldWarm,
-                  modifier = Modifier.size(17.dp),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                  text = if (isPlayingVoicePreview) "Detener" else "Oír mi voz",
-                  color = if (isPlayingVoicePreview) RecordCoral else MoonGoldWarm,
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Bold,
-                  maxLines = 1,
-                )
-              }
-            }
-
-            if (isPlayingVoicePreview) {
-              LinearProgressIndicator(
-                progress = { previewProgress },
-                modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-                color = MoonGold,
-                trackColor = Color.White.copy(alpha = 0.14f),
-              )
-            }
-          } else {
+            // Probar sonido 4 seg (copied straight from CustomFrequencyScreen)
             OutlinedButton(
-              onClick = {
-                if (canUseVoice) onOpenMantraStudio(selectedMantra.id)
-                else showProUpgradeDialog = true
-              },
+              onClick = onToggleSoundPreview,
               modifier =
                 Modifier
                   .fillMaxWidth()
                   .minimumInteractiveComponentSize()
-                  .height(48.dp),
+                  .height(48.dp)
+                  .testTag("btn_chakra_preview_4s"),
               shape = RoundedCornerShape(14.dp),
               border =
                 BorderStroke(
-                  1.4.dp,
-                  if (canUseVoice) RecordCoral.copy(alpha = 0.85f)
-                  else MoonAmber.copy(alpha = 0.5f),
+                  1.5.dp,
+                  if (soundPreviewState.isPreviewing) RecordCoral else MoonGoldWarm,
                 ),
             ) {
               Icon(
-                imageVector = if (canUseVoice) Icons.Rounded.Mic else Icons.Rounded.Lock,
+                imageVector = if (soundPreviewState.isPreviewing) Icons.Rounded.Stop else Icons.Rounded.GraphicEq,
                 contentDescription = null,
-                tint = if (canUseVoice) RecordCoral else MoonGoldWarm,
+                tint = if (soundPreviewState.isPreviewing) RecordCoral else MoonGoldWarm,
                 modifier = Modifier.size(18.dp),
               )
               Spacer(modifier = Modifier.width(6.dp))
               Text(
                 text =
-                  if (canUseVoice) "Grabar mi voz para este mantra"
-                  else "Grabar mi voz (Plan PRO)",
-                color = if (canUseVoice) Color(0xFFFFD5DC) else MoonGoldWarm,
+                  if (soundPreviewState.isPreviewing) "Detener (${soundPreviewState.remainingSec}s)"
+                  else "Probar sonido 4 seg",
+                color = if (soundPreviewState.isPreviewing) RecordCoral else MoonGoldWarm,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
               )
             }
+
+            // Iniciar sesión XX min (copied straight from CustomFrequencyScreen)
+            Button(
+              onClick = ::launchBestPlaybackMode,
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .minimumInteractiveComponentSize()
+                  .height(52.dp)
+                  .testTag("btn_chakra_iniciar_pantalla"),
+              shape = RoundedCornerShape(16.dp),
+              colors = ButtonDefaults.buttonColors(containerColor = HealingGreenDarkEnd, contentColor = Color.White),
+            ) {
+              Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
+              Spacer(modifier = Modifier.width(6.dp))
+              Text(
+                text = "Iniciar sesión (${config.durationMinutes} min)",
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.Black,
+              )
+            }
+
+            TutaWizardNavRow(
+              onBack = ::handleStepBack,
+              onNext = {
+                if (isRecordingNow) onCancelRecording()
+                currentStep = 1
+              },
+              nextLabel = "Siguiente",
+            )
           }
 
-          if (hasAnyMusic) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalAlignment = Alignment.CenterVertically,
+          // ── STEP 2: MODO DE SONIDO ──
+          1 -> {
+            TutaSectionCard(title = "2. Tipo de sonido (Motor 3 modos)") {
+              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChakraAudioStyle.entries.forEach { style ->
+                  TutaSelectableRowCard(
+                    title = style.title,
+                    subtitle = style.subtitle,
+                    selected = config.audioStyle == style,
+                    flashProgress = flashProgress,
+                    onClick = { onSelectAudioStyle(style) },
+                    testTag = "opt_audio_${style.name.lowercase()}",
+                  )
+                }
+              }
+
+              when (config.audioStyle) {
+                ChakraAudioStyle.SOLFEGGIO_BINAURAL -> {
+                  val (fL, fR) =
+                    SoundModeEngine.binauralFrequencies(freq.hz.toDouble(), config.binauralPreset.beatHz)
+                  Text(
+                    text = "Izq: ${"%.2f".format(fL)} Hz  |  Der: ${"%.2f".format(fR)} Hz (usa audífonos)",
+                    fontSize = 11.sp,
+                    color = MutedLavender,
+                  )
+                  FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                  ) {
+                    BinauralWavePreset.entries.forEach { preset ->
+                      TutaOptionPill(
+                        label = preset.label,
+                        selected = config.binauralPreset == preset,
+                        flashProgress = flashProgress,
+                        onClick = { onSelectBinauralPreset(preset) },
+                        testTag = "opt_binaural_${preset.name.lowercase()}",
+                      )
+                    }
+                  }
+                }
+                ChakraAudioStyle.SOLFEGGIO_8D -> {
+                  Text(
+                    text = "Velocidad de órbita 360° (usa audífonos):",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MoonGoldWarm,
+                  )
+                  FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                  ) {
+                    Spatial8DSpeed.entries.forEach { speed ->
+                      TutaOptionPill(
+                        label = speed.label,
+                        selected = config.spatial8DSpeed == speed,
+                        flashProgress = flashProgress,
+                        onClick = { onSelect8DSpeed(speed) },
+                        testTag = "opt_8d_${speed.name.lowercase()}",
+                      )
+                    }
+                  }
+                }
+                ChakraAudioStyle.PURE_SOLFEGGIO -> {
+                  Text(
+                    text = "Onda senoidal exacta en ambos oídos (${freq.hz} Hz). Ideal con o sin audífonos.",
+                    fontSize = 11.sp,
+                    color = MutedLavender,
+                  )
+                }
+              }
+            }
+
+            OutlinedButton(
+              onClick = onToggleSoundPreview,
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .minimumInteractiveComponentSize()
+                  .height(48.dp)
+                  .testTag("btn_chakra_preview_4s_step2"),
+              shape = RoundedCornerShape(14.dp),
+              border =
+                BorderStroke(
+                  1.5.dp,
+                  if (soundPreviewState.isPreviewing) RecordCoral else MoonGoldWarm,
+                ),
             ) {
-              Text(
-                text = "🎵 Audio / música de mantra listo",
-                fontSize = 11.5.sp,
-                color = CreamText,
-                modifier = Modifier.weight(1f),
+              Icon(
+                imageVector = if (soundPreviewState.isPreviewing) Icons.Rounded.Stop else Icons.Rounded.GraphicEq,
+                contentDescription = null,
+                tint = if (soundPreviewState.isPreviewing) RecordCoral else MoonGoldWarm,
+                modifier = Modifier.size(18.dp),
               )
-              OutlinedButton(
-                onClick = onToggleMusicPreview,
-                modifier =
-                  Modifier
-                    .minimumInteractiveComponentSize()
-                    .height(48.dp)
-                    .testTag("btn_chakra_oir_musica"),
-                shape = RoundedCornerShape(14.dp),
-                border =
-                  BorderStroke(
-                    1.2.dp,
-                    if (isPlayingMusicPreview) RecordCoral else MoonGoldWarm,
-                  ),
-                contentPadding = PaddingValues(horizontal = 12.dp),
+              Spacer(modifier = Modifier.width(6.dp))
+              Text(
+                text =
+                  if (soundPreviewState.isPreviewing) "Detener (${soundPreviewState.remainingSec}s)"
+                  else "Probar sonido 4 seg",
+                color = if (soundPreviewState.isPreviewing) RecordCoral else MoonGoldWarm,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+              )
+            }
+
+            TutaWizardNavRow(
+              onBack = { currentStep = 0 },
+              onNext = { currentStep = 2 },
+              nextLabel = "Siguiente",
+            )
+          }
+
+          // ── STEP 3: TIEMPOS ──
+          2 -> {
+            TutaSectionCard(title = "3. Duración y tiempos") {
+              Text(
+                text = "Duración total de la sesión:",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = MutedLavender,
+              )
+              FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
               ) {
-                Icon(
-                  imageVector = if (isPlayingMusicPreview) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
-                  contentDescription = null,
-                  tint = if (isPlayingMusicPreview) RecordCoral else MoonGoldWarm,
-                  modifier = Modifier.size(17.dp),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
+                listOf(5, 10, 15, 20, 30).forEach { mins ->
+                  TutaOptionPill(
+                    label = "$mins min",
+                    selected = config.durationMinutes == mins,
+                    flashProgress = flashProgress,
+                    onClick = { onSelectDuration(mins) },
+                    testTag = "opt_dur_$mins",
+                  )
+                }
+              }
+
+              if (canUseVoice && hasSelectedVoice) {
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                 Text(
-                  text = if (isPlayingMusicPreview) "Parar" else "Oír audio",
-                  color = if (isPlayingMusicPreview) RecordCoral else MoonGoldWarm,
+                  text = "Repetir mi voz cada:",
                   fontSize = 12.sp,
                   fontWeight = FontWeight.Bold,
+                  color = MutedLavender,
+                )
+                FlowRow(
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  listOf(20, 30, 45).forEach { sec ->
+                    TutaOptionPill(
+                      label = "${sec}s",
+                      selected = config.voiceRepeatSeconds == sec,
+                      flashProgress = flashProgress,
+                      onClick = { onSelectVoiceRepeat(sec) },
+                      testTag = "opt_voice_repeat_$sec",
+                    )
+                  }
+                }
+              }
+
+              HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+              ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                  Text(
+                    text = "Voz guía al iniciar y cerrar",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (introVoiceEnabled) Color.White else Color.White.copy(alpha = 0.5f),
+                  )
+                  Text(
+                    text =
+                      when (introVoiceState) {
+                        is IntroVoiceUiState.Preparing -> "Preparando voz..."
+                        is IntroVoiceUiState.Speaking -> introVoiceState.detail
+                        is IntroVoiceUiState.Error -> introVoiceState.message
+                        IntroVoiceUiState.Idle -> introKey.soundDescriptor
+                      },
+                    fontSize = 11.sp,
+                    color = MutedLavender,
+                  )
+                }
+                if (introVoiceEnabled) {
+                  OutlinedButton(
+                    onClick = { onPreviewIntroVoice(introKey) },
+                    modifier =
+                      Modifier
+                        .minimumInteractiveComponentSize()
+                        .height(48.dp)
+                        .padding(end = 6.dp)
+                        .testTag("btn_chakra_preview_intro_voice"),
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.8f)),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                  ) {
+                    Text(
+                      text = if (introVoiceState is IntroVoiceUiState.Speaking) "Parar" else "Oír",
+                      fontSize = 11.5.sp,
+                      fontWeight = FontWeight.Bold,
+                      color = Color(0xFFA7F3D0),
+                    )
+                  }
+                }
+                Switch(
+                  checked = introVoiceEnabled,
+                  onCheckedChange = onToggleIntroVoice,
+                  modifier = Modifier.testTag("switch_chakra_intro_voice"),
+                  colors =
+                    SwitchDefaults.colors(
+                      checkedThumbColor = NightIndigoBg,
+                      checkedTrackColor = MoonGold,
+                    ),
                 )
               }
             }
-            if (isPlayingMusicPreview) {
-              LinearProgressIndicator(
-                progress = { previewProgress },
-                modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-                color = MoonGold,
-                trackColor = Color.White.copy(alpha = 0.14f),
+
+            TutaWizardNavRow(
+              onBack = { currentStep = 1 },
+              onNext = { currentStep = 3 },
+              nextLabel = "Continuar",
+            )
+          }
+
+          // ── STEP 4: RESUMEN + INICIAR + QR ──
+          3 -> {
+            TutaSectionCard(title = "4. Parámetros elegidos") {
+              TutaSummaryRow(
+                label = "Frecuencia y luz",
+                value = "${freq.hz} Hz · ${freq.sanskritName}",
+                dotColor = freq.color,
               )
+              TutaSummaryRow(
+                label = "Mantra activo",
+                value = selectedMantra.title,
+                valueColor = MoonGold,
+              )
+              TutaSummaryRow(
+                label = "Modo de sonido",
+                value =
+                  when (config.audioStyle) {
+                    ChakraAudioStyle.PURE_SOLFEGGIO -> "Puro Solfeggio"
+                    ChakraAudioStyle.SOLFEGGIO_BINAURAL -> "Binaural · ${config.binauralPreset.label}"
+                    ChakraAudioStyle.SOLFEGGIO_8D -> "8D 360° · ${config.spatial8DSpeed.label}"
+                  },
+              )
+              TutaSummaryRow(
+                label = "Duración total",
+                value = "${config.durationMinutes} min",
+                valueColor = MoonGold,
+              )
+              TutaSummaryRow(
+                label = "Voz / Audio",
+                value =
+                  when {
+                    config.useRecordedVoice && hasSelectedVoice && canUseVoice ->
+                      "Mi voz cada ${config.voiceRepeatSeconds}s"
+                    hasSelectedMusic -> "Audio / MP3 cargado"
+                    else -> "Solo luz y frecuencia"
+                  },
+                valueColor =
+                  if (config.useRecordedVoice && hasSelectedVoice) Color(0xFFA7F3D0)
+                  else CreamText,
+              )
+              TutaSummaryRow(
+                label = "Voz guía",
+                value = if (introVoiceEnabled) "Activada" else "Desactivada",
+              )
+            }
+
+            // Primary Launch Button
+            Button(
+              onClick = ::launchBestPlaybackMode,
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .minimumInteractiveComponentSize()
+                  .height(54.dp)
+                  .testTag("btn_chakra_resumen_iniciar"),
+              shape = RoundedCornerShape(16.dp),
+              colors = ButtonDefaults.buttonColors(containerColor = HealingGreenDarkEnd, contentColor = Color.White),
+            ) {
+              Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
+              Spacer(modifier = Modifier.width(6.dp))
+              Text(
+                text = "Iniciar sesión (${config.durationMinutes} min)",
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.Black,
+              )
+            }
+
+            // Directly below: Send daily plan to consultant QR
+            OutlinedButton(
+              onClick = onSendToPatient,
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .minimumInteractiveComponentSize()
+                  .height(48.dp)
+                  .testTag("btn_chakra_enviar_paciente"),
+              shape = RoundedCornerShape(14.dp),
+              border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.7f)),
+            ) {
+              Icon(
+                imageVector = if (canSendToPatient) Icons.Rounded.QrCode2 else Icons.Rounded.Lock,
+                contentDescription = null,
+                tint = MoonGold,
+                modifier = Modifier.size(18.dp),
+              )
+              Spacer(modifier = Modifier.width(7.dp))
+              Text(
+                text =
+                  if (canSendToPatient) "Enviar plan diario a usuario (QR)"
+                  else "Enviar plan por QR (Plan PRO)",
+                color = MoonGold,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+              )
+            }
+
+            OutlinedButton(
+              onClick = { currentStep = 2 },
+              modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().height(48.dp),
+              shape = RoundedCornerShape(14.dp),
+              border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+            ) {
+              Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = MutedLavender, modifier = Modifier.size(16.dp))
+              Spacer(modifier = Modifier.width(5.dp))
+              Text("Retornar a tiempos", color = MutedLavender, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
             }
           }
         }
-
-        // Secondary launch options in refined outlined style (replaces clunky stacked green blocks)
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          OutlinedButton(
-            onClick = {
-              when {
-                !canUseVoice -> showProUpgradeDialog = true
-                hasSelectedVoice -> onStartSession(PlaybackMode.VOICE)
-                else -> onOpenMantraStudio(selectedMantra.id)
-              }
-            },
-            modifier =
-              Modifier
-                .weight(1f)
-                .minimumInteractiveComponentSize()
-                .height(48.dp)
-                .testTag("btn_chakra_iniciar_voz"),
-            shape = RoundedCornerShape(14.dp),
-            border =
-              BorderStroke(
-                1.3.dp,
-                if (canUseVoice && hasSelectedVoice) SuccessEmerald
-                else MoonGoldWarm.copy(alpha = 0.65f),
-              ),
-            contentPadding = PaddingValues(horizontal = 8.dp),
-          ) {
-            Icon(
-              imageVector = if (canUseVoice) Icons.Rounded.Mic else Icons.Rounded.Lock,
-              contentDescription = null,
-              tint = if (canUseVoice && hasSelectedVoice) Color(0xFF6EE7B7) else MoonGoldWarm,
-              modifier = Modifier.size(17.dp),
-            )
-            Spacer(modifier = Modifier.width(5.dp))
-            Text(
-              text =
-                when {
-                  !canUseVoice -> "Con mi voz (PRO)"
-                  hasSelectedVoice -> "Con mi voz"
-                  else -> "Grabar voz"
-                },
-              color = if (canUseVoice && hasSelectedVoice) Color(0xFFA7F3D0) else MoonGoldWarm,
-              fontSize = 12.sp,
-              fontWeight = FontWeight.Bold,
-              maxLines = 1,
-            )
-          }
-
-          OutlinedButton(
-            onClick = {
-              if (hasAnyMusic) onStartSession(PlaybackMode.MUSIC)
-              else onOpenMantraStudio(selectedMantra.id)
-            },
-            modifier =
-              Modifier
-                .weight(1f)
-                .minimumInteractiveComponentSize()
-                .height(48.dp)
-                .testTag("btn_chakra_iniciar_musica"),
-            shape = RoundedCornerShape(14.dp),
-            border =
-              BorderStroke(
-                1.3.dp,
-                if (hasAnyMusic) SuccessEmerald else MoonGoldWarm.copy(alpha = 0.65f),
-              ),
-            contentPadding = PaddingValues(horizontal = 8.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.MusicNote,
-              contentDescription = null,
-              tint = if (hasAnyMusic) Color(0xFF6EE7B7) else MoonGoldWarm,
-              modifier = Modifier.size(17.dp),
-            )
-            Spacer(modifier = Modifier.width(5.dp))
-            Text(
-              text = if (hasAnyMusic) "Con música" else "Subir audio",
-              color = if (hasAnyMusic) Color(0xFFA7F3D0) else MoonGoldWarm,
-              fontSize = 12.sp,
-              fontWeight = FontWeight.Bold,
-              maxLines = 1,
-            )
-          }
-        }
-
-        // Single refined primary green CTA (exact match to CustomFrequencyScreen)
-        Button(
-          onClick = { onStartSession(PlaybackMode.SCREEN_ONLY) },
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .minimumInteractiveComponentSize()
-              .height(54.dp)
-              .testTag("btn_chakra_iniciar_pantalla"),
-          shape = RoundedCornerShape(16.dp),
-          colors =
-            ButtonDefaults.buttonColors(
-              containerColor = HealingGreenDarkEnd,
-              contentColor = Color.White,
-            ),
-        ) {
-          Icon(
-            imageVector = Icons.Rounded.PlayArrow,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(22.dp),
-          )
-          Spacer(modifier = Modifier.width(6.dp))
-          Text(
-            text = "Iniciar sesión luz + ${freq.hz} Hz (${config.durationMinutes} min)",
-            fontSize = 14.5.sp,
-            fontWeight = FontWeight.Black,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-
-        // Subtle outlined QR sharing bar (replaces clunky green box)
-        OutlinedButton(
-          onClick = onSendToPatient,
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .minimumInteractiveComponentSize()
-              .height(48.dp)
-              .testTag("btn_chakra_enviar_paciente"),
-          shape = RoundedCornerShape(14.dp),
-          border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.65f)),
-        ) {
-          Icon(
-            imageVector = if (canSendToPatient) Icons.Rounded.QrCode2 else Icons.Rounded.Lock,
-            contentDescription = null,
-            tint = MoonGold,
-            modifier = Modifier.size(18.dp),
-          )
-          Spacer(modifier = Modifier.width(7.dp))
-          Text(
-            text =
-              if (canSendToPatient) "Enviar plan diario a usuario (QR)"
-              else "Enviar plan por QR (Plan PRO)",
-            color = MoonGold,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-          )
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
       }
     }
   }
@@ -871,13 +1103,7 @@ fun ChakraConfigScreen(
       onDismissRequest = { showMantraPicker = false },
       containerColor = DeepNightCard,
       titleContentColor = MoonGold,
-      title = {
-        Text(
-          text = "Elige un mantra guía",
-          fontWeight = FontWeight.Black,
-          fontSize = 17.sp,
-        )
-      },
+      title = { Text("Elige un mantra guía", fontWeight = FontWeight.Black, fontSize = 17.sp) },
       text = {
         LazyColumn(
           modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
@@ -885,8 +1111,6 @@ fun ChakraConfigScreen(
         ) {
           items(allMantras, key = { it.id }) { m ->
             val isCurrent = m.id == selectedMantra.id
-            val hasV = mantraVoiceSet.contains(m.id)
-            val hasM = mantraMusicSet.contains(m.id)
             Surface(
               modifier =
                 Modifier
@@ -898,32 +1122,15 @@ fun ChakraConfigScreen(
                   },
               shape = RoundedCornerShape(12.dp),
               color = if (isCurrent) SlateCardSurface else NightIndigoBg,
-              border =
-                BorderStroke(
-                  if (isCurrent) 1.5.dp else 1.dp,
-                  if (isCurrent) MoonGold else Color.White.copy(alpha = 0.14f),
-                ),
+              border = BorderStroke(if (isCurrent) 1.5.dp else 1.dp, if (isCurrent) MoonGold else Color.White.copy(alpha = 0.14f)),
             ) {
               Column(modifier = Modifier.padding(10.dp)) {
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.SpaceBetween,
-                  verticalAlignment = Alignment.CenterVertically,
-                ) {
-                  Text(
-                    text = m.title,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isCurrent) MoonGold else Color.White,
-                    modifier = Modifier.weight(1f),
-                  )
-                  if (hasV) {
-                    Text(text = "🎙️", fontSize = 12.sp)
-                  }
-                  if (hasM) {
-                    Text(text = "🎵", fontSize = 12.sp)
-                  }
-                }
+                Text(
+                  text = m.title,
+                  fontSize = 12.5.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = if (isCurrent) MoonGold else Color.White,
+                )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                   text = "“${m.text}”",
@@ -944,19 +1151,43 @@ fun ChakraConfigScreen(
     )
   }
 
+  deleteConfirmKind?.let { kind ->
+    AlertDialog(
+      onDismissRequest = { deleteConfirmKind = null },
+      containerColor = DeepNightCard,
+      titleContentColor = Color.White,
+      textContentColor = CreamText,
+      title = { Text("¿Borrar tu voz grabada?", fontWeight = FontWeight.Bold) },
+      text = { Text("Podrás grabar o subir otro audio cuando quieras.") },
+      confirmButton = {
+        Button(
+          onClick = {
+            onDeleteAudio(kind)
+            deleteConfirmKind = null
+          },
+          colors = ButtonDefaults.buttonColors(containerColor = RecordCoral),
+        ) {
+          Text("Sí, borrar", color = Color.White, fontWeight = FontWeight.Bold)
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { deleteConfirmKind = null }) {
+          Text("Cancelar", color = MoonGoldWarm)
+        }
+      },
+    )
+  }
+
   if (showProUpgradeDialog) {
     AlertDialog(
       onDismissRequest = { showProUpgradeDialog = false },
       containerColor = DeepNightCard,
       titleContentColor = MoonGoldWarm,
       textContentColor = CreamText,
-      title = {
-        Text(text = "Función del Plan PRO", fontWeight = FontWeight.Black)
-      },
+      title = { Text("Función del Plan PRO", fontWeight = FontWeight.Black) },
       text = {
         Text(
-          text =
-            "Tu Plan Básico incluye los 7 Chakras, 174/285 Hz, luz sincronizada, tono puro/binaural/8D, mantras guía y música.\n\nPara grabar y escuchar tus mantras con tu propia voz, actualiza al Plan PRO."
+          "Tu Plan Básico incluye los 7 Chakras, 174/285 Hz, luz sincronizada, tono puro/binaural/8D, mantras guía y música.\n\nPara grabar y escuchar tus mantras con tu propia voz, actualiza al Plan PRO."
         )
       },
       confirmButton = {
@@ -980,64 +1211,35 @@ fun ChakraConfigScreen(
 }
 
 @Composable
-private fun ConfigSectionCard(
-  title: String,
-  content: @Composable () -> Unit,
-) {
+private fun InlineWaveformStrip(amplitudes: List<Float>) {
   Surface(
-    modifier = Modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(18.dp),
-    color = DeepNightCard,
-    border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.28f)),
+    modifier = Modifier.fillMaxWidth().height(54.dp),
+    shape = RoundedCornerShape(12.dp),
+    color = NightIndigoBg,
+    border = BorderStroke(1.dp, RecordCoral.copy(alpha = 0.55f)),
   ) {
-    Column(
-      modifier = Modifier.padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Text(
-        text = title,
-        fontSize = 14.sp,
-        fontWeight = FontWeight.ExtraBold,
-        color = MoonGold,
-      )
-      content()
+    Canvas(modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
+      val bars = amplitudes.ifEmpty { List(24) { 0.1f } }
+      val gap = 4.dp.toPx()
+      val barWidth = ((size.width - gap * (bars.size - 1)) / bars.size).coerceAtLeast(3f)
+      bars.forEachIndexed { idx, amp ->
+        val h = (amp.coerceIn(0.08f, 1f) * size.height)
+        val x = idx * (barWidth + gap)
+        val y = (size.height - h) / 2f
+        drawRoundRect(
+          color = RecordCoral,
+          topLeft = Offset(x, y),
+          size = Size(barWidth, h),
+          cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+        )
+      }
     }
   }
 }
 
-@Composable
-private fun ConfigPill(
-  label: String,
-  selected: Boolean,
-  onClick: () -> Unit,
-  testTag: String,
-) {
-  Surface(
-    modifier =
-      Modifier
-        .minimumInteractiveComponentSize()
-        .clip(CircleShape)
-        .clickable(onClick = onClick)
-        .testTag(testTag),
-    shape = CircleShape,
-    color = if (selected) MoonGold else NightIndigoBg,
-    border =
-      BorderStroke(
-        if (selected) 1.5.dp else 1.dp,
-        if (selected) MoonGold else Color.White.copy(alpha = 0.20f),
-      ),
-  ) {
-    Box(
-      modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-      contentAlignment = Alignment.Center,
-    ) {
-      Text(
-        text = label,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        color = if (selected) NightIndigoBg else CreamText,
-        maxLines = 1,
-      )
-    }
+private tailrec fun Context.findWizardActivity(): Activity? =
+  when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findWizardActivity()
+    else -> null
   }
-}

@@ -45,6 +45,7 @@ data class ChakraSessionConfig(
   val spatial8DSpeed: Spatial8DSpeed = Spatial8DSpeed.MEDIUM,
   val durationMinutes: Int = 10,
   val voiceRepeatSeconds: Int = 30,
+  val useRecordedVoice: Boolean = true,
   val mantraId: String = ChakraCatalog.defaultMantraFor(ChakraCatalog.findById("chakra_528")).id,
 )
 
@@ -231,6 +232,10 @@ class ChakraViewModel(application: Application) : AndroidViewModel(application) 
   fun selectChakraMantraId(mantraId: String) {
     stopAllPreviews()
     _chakraConfig.update { it.copy(mantraId = mantraId) }
+  }
+
+  fun toggleChakraUseRecordedVoice(enabled: Boolean) {
+    _chakraConfig.update { it.copy(useRecordedVoice = enabled) }
   }
 
   // --- Intro Voice Guide (TTS + Custom Audio) ---
@@ -640,8 +645,9 @@ class ChakraViewModel(application: Application) : AndroidViewModel(application) 
     val allIds = allMantras().map { it.id }
 
     val voicePath =
-      if (mode == PlaybackMode.VOICE && repository.hasMantraVoice(mantra.id)) {
-        repository.mantraVoiceFile(mantra.id).absolutePath
+      if (mode == PlaybackMode.VOICE || (mode == PlaybackMode.SCREEN_ONLY && cfg.useRecordedVoice)) {
+        if (repository.hasMantraVoice(mantra.id)) repository.mantraVoiceFile(mantra.id).absolutePath
+        else null
       } else null
     val musicPath =
       if (mode == PlaybackMode.MUSIC) {

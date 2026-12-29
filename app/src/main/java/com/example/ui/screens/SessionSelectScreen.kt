@@ -350,27 +350,15 @@ fun SessionSelectScreen(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
               )
+              val intervalFlash = com.example.ui.components.rememberSelectionFlash("session_interval_flash")
               listOf(20, 30, 45).forEach { sec ->
-                val active = voiceIntervalSeconds == sec
-                Surface(
-                  modifier =
-                    Modifier
-                      .minimumInteractiveComponentSize()
-                      .clip(CircleShape)
-                      .clickable { onVoiceIntervalChange(sec) }
-                      .testTag("chip_intervalo_${sec}s"),
-                  shape = CircleShape,
-                  color = if (active) MoonGold else NightIndigoBg,
-                  border = BorderStroke(1.dp, if (active) MoonGold else Color.White.copy(alpha = 0.2f)),
-                ) {
-                  Text(
-                    text = "${sec}s",
-                    color = if (active) NightIndigoBg else CreamText,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                  )
-                }
+                com.example.ui.components.TutaOptionPill(
+                  label = "${sec}s",
+                  selected = voiceIntervalSeconds == sec,
+                  flashProgress = intervalFlash,
+                  onClick = { onVoiceIntervalChange(sec) },
+                  testTag = "chip_intervalo_${sec}s",
+                )
               }
             }
 

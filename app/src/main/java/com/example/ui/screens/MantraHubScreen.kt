@@ -8,6 +8,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,15 +29,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -55,27 +59,25 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.ChakraCatalog
 import com.example.model.MantraCategory
 import com.example.model.MantraItem
 import com.example.ui.components.ChakraTopBar
+import com.example.ui.components.TutaOptionPill
+import com.example.ui.components.rememberSelectionFlash
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
+import com.example.ui.theme.HealingGreenDarkEnd
+import com.example.ui.theme.MoonAmber
 import com.example.ui.theme.MoonGold
 import com.example.ui.theme.MoonGoldWarm
 import com.example.ui.theme.MutedLavender
 import com.example.ui.theme.NightIndigoBg
 import com.example.ui.theme.RecordCoral
 import com.example.ui.theme.SuccessEmerald
-
-private val MantraCardBg = Color(0xFF141933)
-private val MantraMetaBg = Color(0xFF2D2546)
-private val MantraVioletBg = Color(0xFF282046)
-private val MantraVioletBorder = Color(0xFF8B6CF6)
-private val MantraEmerald = Color(0xFF2E9E6E)
-private val MantraQuoteBg = Color(0xFF0E1328)
 
 enum class MantraHubTab {
   CHAKRA,
@@ -99,6 +101,7 @@ fun MantraHubScreen(
   var activeTab by remember { mutableStateOf(MantraHubTab.CHAKRA) }
   var showCreateDialog by remember { mutableStateOf(false) }
   var deleteTarget by remember { mutableStateOf<MantraItem?>(null) }
+  val flashProgress = rememberSelectionFlash("mantra_hub_flash")
 
   val displayedMantras =
     when (activeTab) {
@@ -117,7 +120,7 @@ fun MantraHubScreen(
     Column(
       modifier =
         Modifier
-          .widthIn(max = 460.dp)
+          .widthIn(max = 520.dp)
           .fillMaxSize()
           .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
@@ -129,34 +132,33 @@ fun MantraHubScreen(
 
       LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         item {
           Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
           ) {
             Text(
               text = "Mantras y Mi Voz",
-              fontSize = 21.sp,
+              fontSize = 20.sp,
               fontWeight = FontWeight.Black,
               color = MoonGold,
               textAlign = TextAlign.Center,
             )
             Text(
-              text = "Graba tu voz, sube audio o crea tus propios mantras",
-              fontSize = 13.sp,
-              lineHeight = 18.sp,
-              color = MutedLavender,
+              text = "Elige un mantra y pulsa Continuar para grabar tu voz y configurar",
+              fontSize = 12.sp,
+              lineHeight = 16.sp,
+              color = CreamText.copy(alpha = 0.85f),
               textAlign = TextAlign.Center,
-              modifier = Modifier.padding(horizontal = 12.dp),
             )
           }
         }
 
-        // Filter strip matching 10 Tratamientos Rápidos
+        // Flashing category tabs
         item {
           Row(
             modifier =
@@ -166,101 +168,48 @@ fun MantraHubScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            val tabs =
-              listOf(
-                Triple(
-                  MantraHubTab.CHAKRA,
-                  "🌈",
-                  "Chakras (${ChakraCatalog.chakraMantras.size})",
-                ),
-                Triple(
-                  MantraHubTab.SACRED,
-                  "🕉️",
-                  "Sagrados (${ChakraCatalog.sacredMantras.size})",
-                ),
-                Triple(MantraHubTab.CUSTOM, "✨", "Míos (${customMantras.size})"),
+            listOf(
+              MantraHubTab.CHAKRA to "Chakras (${ChakraCatalog.chakraMantras.size})",
+              MantraHubTab.SACRED to "Sagrados (${ChakraCatalog.sacredMantras.size})",
+              MantraHubTab.CUSTOM to "Míos (${customMantras.size})",
+            ).forEach { (tab, label) ->
+              TutaOptionPill(
+                label = label,
+                selected = activeTab == tab,
+                flashProgress = flashProgress,
+                onClick = { activeTab = tab },
+                testTag = "tab_mantra_${tab.name.lowercase()}",
               )
-            tabs.forEach { (cat, emoji, label) ->
-              val selected = activeTab == cat
-              val isCustom = cat == MantraHubTab.CUSTOM
-              Surface(
-                modifier =
-                  Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(CircleShape)
-                    .clickable { activeTab = cat }
-                    .testTag("tab_mantra_${cat.name.lowercase()}"),
-                shape = CircleShape,
-                color =
-                  when {
-                    selected && isCustom -> MantraVioletBorder.copy(alpha = 0.35f)
-                    selected -> MoonGold
-                    isCustom -> MantraVioletBg
-                    else -> MantraCardBg
-                  },
-                border =
-                  BorderStroke(
-                    width = if (selected && isCustom) 1.8.dp else 1.dp,
-                    color =
-                      when {
-                        selected -> MoonGold
-                        isCustom -> MantraVioletBorder.copy(alpha = 0.72f)
-                        else -> Color.White.copy(alpha = 0.22f)
-                      },
-                  ),
-              ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                  Text(text = emoji, fontSize = 13.sp)
-                  Text(
-                    text = label,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (selected && !isCustom) DeepNightCard else Color.White,
-                    maxLines = 1,
-                  )
-                }
-              }
             }
           }
         }
 
-        // Primary action button to create a custom mantra
+        // Compact create button
         item {
-          Surface(
+          OutlinedButton(
+            onClick = { showCreateDialog = true },
             modifier =
               Modifier
                 .fillMaxWidth()
+                .minimumInteractiveComponentSize()
                 .height(48.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .clickable { showCreateDialog = true }
                 .testTag("btn_crear_mantra"),
             shape = RoundedCornerShape(14.dp),
-            color = MantraCardBg,
-            border = BorderStroke(1.2.dp, MoonGold.copy(alpha = 0.78f)),
+            border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.65f)),
           ) {
-            Row(
-              modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-              horizontalArrangement = Arrangement.Center,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = null,
-                tint = MoonGold,
-                modifier = Modifier.size(19.dp),
-              )
-              Spacer(modifier = Modifier.width(6.dp))
-              Text(
-                text = "Crear mi propio mantra",
-                color = MoonGold,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.Bold,
-              )
-            }
+            Icon(
+              imageVector = Icons.Rounded.Add,
+              contentDescription = null,
+              tint = MoonGold,
+              modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+              text = "Crear mi propio mantra",
+              color = MoonGold,
+              fontSize = 13.sp,
+              fontWeight = FontWeight.Bold,
+            )
           }
         }
 
@@ -268,36 +217,33 @@ fun MantraHubScreen(
           item {
             Surface(
               modifier = Modifier.fillMaxWidth(),
-              shape = RoundedCornerShape(20.dp),
-              color = MantraCardBg,
-              border = BorderStroke(1.dp, MantraVioletBorder.copy(alpha = 0.45f)),
+              shape = RoundedCornerShape(18.dp),
+              color = DeepNightCard,
+              border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.28f)),
             ) {
               Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
               ) {
-                Text(text = "🕉️", fontSize = 34.sp)
                 Text(
                   text = "Aún no has creado mantras propios",
-                  fontSize = 15.sp,
+                  fontSize = 14.5.sp,
                   fontWeight = FontWeight.Bold,
                   color = Color.White,
                   textAlign = TextAlign.Center,
                 )
                 Text(
-                  text =
-                    "Escribe tus afirmaciones o mantras favoritos para grabarlos con tu voz y usarlos con cualquier frecuencia.",
-                  fontSize = 12.5.sp,
-                  lineHeight = 18.sp,
+                  text = "Crea tus afirmaciones para grabarlas con tu voz y combinarlas con cualquier frecuencia.",
+                  fontSize = 12.sp,
+                  lineHeight = 17.sp,
                   color = MutedLavender,
                   textAlign = TextAlign.Center,
                 )
-                Spacer(modifier = Modifier.height(4.dp))
                 Button(
                   onClick = { showCreateDialog = true },
-                  colors = ButtonDefaults.buttonColors(containerColor = MantraEmerald),
-                  shape = RoundedCornerShape(13.dp),
+                  colors = ButtonDefaults.buttonColors(containerColor = HealingGreenDarkEnd),
+                  shape = RoundedCornerShape(14.dp),
                   modifier = Modifier.height(48.dp).testTag("btn_crear_primer_mantra"),
                 ) {
                   Text("Crear mi primer mantra", color = Color.White, fontWeight = FontWeight.Bold)
@@ -311,8 +257,7 @@ fun MantraHubScreen(
               mantra = mantra,
               hasVoice = mantraVoiceSet.contains(mantra.id),
               hasMusic = mantraMusicSet.contains(mantra.id),
-              onOpenStudio = { onOpenMantraStudio(mantra) },
-              onUseInSession = { onUseMantraInSession(mantra) },
+              onContinue = { onUseMantraInSession(mantra) },
               onDeleteCustom =
                 if (mantra.category == MantraCategory.CUSTOM) {
                   { deleteTarget = mantra }
@@ -340,7 +285,7 @@ fun MantraHubScreen(
       onDismissRequest = { deleteTarget = null },
       containerColor = DeepNightCard,
       titleContentColor = Color.White,
-      textContentColor = Color(0xFFE8EAF6),
+      textContentColor = CreamText,
       title = { Text("¿Eliminar \"${target.title}\"?", fontWeight = FontWeight.Bold) },
       text = { Text("También se borrará la grabación o audio asociado a este mantra.") },
       confirmButton = {
@@ -364,113 +309,61 @@ fun MantraHubScreen(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MantraLibraryCard(
   mantra: MantraItem,
   hasVoice: Boolean,
   hasMusic: Boolean,
-  onOpenStudio: () -> Unit,
-  onUseInSession: () -> Unit,
+  onContinue: () -> Unit,
   onDeleteCustom: (() -> Unit)?,
 ) {
   Surface(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(20.dp))
-        .clickable(onClick = onOpenStudio)
+        .minimumInteractiveComponentSize()
+        .clip(RoundedCornerShape(18.dp))
+        .clickable(onClick = onContinue)
         .testTag("card_mantra_${mantra.id}"),
-    shape = RoundedCornerShape(20.dp),
-    color = MantraCardBg,
-    border = BorderStroke(1.2.dp, mantra.accentColor.copy(alpha = 0.55f)),
-    shadowElevation = 4.dp,
+    shape = RoundedCornerShape(18.dp),
+    color = DeepNightCard,
+    border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.28f)),
   ) {
     Column(modifier = Modifier.fillMaxWidth()) {
       Box(
         modifier =
           Modifier
             .fillMaxWidth()
-            .height(4.dp)
-            .background(mantra.accentColor)
+            .height(3.dp)
+            .background(mantra.accentColor.copy(alpha = 0.85f))
       )
 
       Column(
-        modifier = Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.padding(13.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Row(
           modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.Top,
-          horizontalArrangement = Arrangement.spacedBy(12.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Surface(
-            modifier = Modifier.size(54.dp),
-            shape = RoundedCornerShape(14.dp),
-            color = mantra.accentColor.copy(alpha = 0.16f),
-            border = BorderStroke(1.dp, mantra.accentColor.copy(alpha = 0.5f)),
-          ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(4.dp)) {
-              Text(
-                text = mantra.bijaOrTag.take(5),
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Black,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-              )
-            }
-          }
-
-          Column(
+          Box(
+            modifier =
+              Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(mantra.accentColor)
+          )
+          Text(
+            text = mantra.title,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color.White,
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
-          ) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-              Surface(shape = CircleShape, color = MantraMetaBg) {
-                Text(
-                  text = mantra.bijaOrTag,
-                  color = Color(0xFFD6CCFF),
-                  fontSize = 10.5.sp,
-                  fontWeight = FontWeight.Bold,
-                  modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                )
-              }
-              if (hasVoice) {
-                Surface(shape = CircleShape, color = SuccessEmerald.copy(alpha = 0.25f)) {
-                  Text(
-                    text = "Voz lista",
-                    color = Color(0xFFA7F3D0),
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                  )
-                }
-              }
-              if (hasMusic) {
-                Surface(shape = CircleShape, color = MantraVioletBg) {
-                  Text(
-                    text = "Audio",
-                    color = Color(0xFFD6CCFF),
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                  )
-                }
-              }
-            }
-
-            Text(
-              text = mantra.title,
-              fontSize = 16.sp,
-              lineHeight = 20.sp,
-              fontWeight = FontWeight.Black,
-              color = Color.White,
-            )
-          }
-
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
           if (onDeleteCustom != null) {
             IconButton(
               onClick = onDeleteCustom,
@@ -479,7 +372,8 @@ private fun MantraLibraryCard(
               Icon(
                 imageVector = Icons.Rounded.DeleteOutline,
                 contentDescription = "Eliminar mantra",
-                tint = Color(0xFFFCA5A5),
+                tint = RecordCoral.copy(alpha = 0.9f),
+                modifier = Modifier.size(19.dp),
               )
             }
           }
@@ -487,92 +381,124 @@ private fun MantraLibraryCard(
 
         Surface(
           modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(12.dp),
-          color = MantraQuoteBg,
-          border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.14f)),
+          shape = RoundedCornerShape(11.dp),
+          color = NightIndigoBg,
+          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
         ) {
           Text(
             text = "“${mantra.text}”",
-            fontSize = 13.sp,
+            fontSize = 12.5.sp,
             fontStyle = FontStyle.Italic,
-            lineHeight = 18.sp,
+            lineHeight = 17.sp,
             color = MoonGold,
-            modifier = Modifier.padding(11.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
           )
         }
 
-        Text(
-          text = mantra.meaning,
-          fontSize = 12.5.sp,
-          lineHeight = 17.sp,
-          color = CreamText.copy(alpha = 0.88f),
-        )
-
         Row(
-          modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Surface(
-            modifier =
-              Modifier
-                .weight(1f)
-                .height(48.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .clickable(onClick = onOpenStudio)
-                .testTag("btn_grabar_mantra_${mantra.id}"),
-            shape = RoundedCornerShape(13.dp),
-            color = NightIndigoBg.copy(alpha = 0.6f),
-            border = BorderStroke(1.1.dp, MoonGold.copy(alpha = 0.72f)),
+          FlowRow(
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
           ) {
-            Row(
-              horizontalArrangement = Arrangement.Center,
-              verticalAlignment = Alignment.CenterVertically,
-              modifier = Modifier.padding(horizontal = 8.dp),
+            Surface(
+              shape = CircleShape,
+              color = NightIndigoBg,
+              border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
             ) {
-              Icon(
-                imageVector = Icons.Rounded.Mic,
-                contentDescription = "Grabar o subir audio",
-                tint = MoonGold,
-                modifier = Modifier.size(17.dp),
-              )
-              Spacer(modifier = Modifier.width(5.dp))
               Text(
-                text = "Grabar / Audio",
-                color = MoonGold,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
+                text = mantra.bijaOrTag,
+                color = CreamText,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
               )
+            }
+            if (hasVoice) {
+              Surface(
+                shape = CircleShape,
+                color = NightIndigoBg,
+                border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.55f)),
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.Mic,
+                    contentDescription = null,
+                    tint = Color(0xFF6EE7B7),
+                    modifier = Modifier.size(11.dp),
+                  )
+                  Text(
+                    text = "Voz",
+                    color = Color(0xFFA7F3D0),
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                  )
+                }
+              }
+            }
+            if (hasMusic) {
+              Surface(
+                shape = CircleShape,
+                color = NightIndigoBg,
+                border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.45f)),
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.LibraryMusic,
+                    contentDescription = null,
+                    tint = MoonGoldWarm,
+                    modifier = Modifier.size(11.dp),
+                  )
+                  Text(
+                    text = "Audio",
+                    color = MoonGoldWarm,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                  )
+                }
+              }
             }
           }
 
-          Button(
-            onClick = onUseInSession,
+          // Single clean Continuar action per mantra (no redundant dual buttons)
+          OutlinedButton(
+            onClick = onContinue,
             modifier =
               Modifier
-                .weight(1.15f)
+                .minimumInteractiveComponentSize()
                 .height(48.dp)
                 .testTag("btn_usar_mantra_${mantra.id}"),
-            shape = RoundedCornerShape(13.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp),
-            colors =
-              ButtonDefaults.buttonColors(
-                containerColor = MantraEmerald,
-                contentColor = Color.White,
-              ),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.2.dp, MoonAmber.copy(alpha = 0.72f)),
+            contentPadding = PaddingValues(horizontal = 12.dp),
           ) {
-            Icon(
-              imageVector = Icons.Rounded.PlayArrow,
-              contentDescription = null,
-              modifier = Modifier.size(18.dp),
-            )
-            Spacer(modifier = Modifier.width(4.dp))
             Text(
-              text = "Usar en sesión",
-              fontSize = 12.5.sp,
+              text = "Continuar",
+              color = MoonGold,
+              fontSize = 12.sp,
               fontWeight = FontWeight.Bold,
               maxLines = 1,
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+              contentDescription = null,
+              tint = MoonGold,
+              modifier = Modifier.size(15.dp),
             )
           }
         }
@@ -596,7 +522,7 @@ private fun CreateMantraDialog(
     containerColor = DeepNightCard,
     titleContentColor = MoonGold,
     textContentColor = Color.White,
-    title = { Text("✨ Crear mi propio mantra", fontWeight = FontWeight.Black) },
+    title = { Text("Crear mi propio mantra", fontWeight = FontWeight.Black) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -605,6 +531,7 @@ private fun CreateMantraDialog(
           label = { Text("Título del mantra") },
           placeholder = { Text("Ej. Paz en mi hogar") },
           singleLine = true,
+          shape = RoundedCornerShape(12.dp),
           colors = dialogFieldColors(),
           modifier = Modifier.testTag("input_mantra_titulo"),
         )
@@ -614,6 +541,7 @@ private fun CreateMantraDialog(
           label = { Text("Palabra clave / Bija (opcional)") },
           placeholder = { Text("Ej. OM / PAZ") },
           singleLine = true,
+          shape = RoundedCornerShape(12.dp),
           colors = dialogFieldColors(),
           modifier = Modifier.testTag("input_mantra_tag"),
         )
@@ -624,6 +552,7 @@ private fun CreateMantraDialog(
           placeholder = { Text("Ej. Respiro luz, suelto el miedo...") },
           minLines = 2,
           maxLines = 4,
+          shape = RoundedCornerShape(12.dp),
           colors = dialogFieldColors(),
           modifier = Modifier.testTag("input_mantra_texto"),
         )
@@ -633,6 +562,7 @@ private fun CreateMantraDialog(
           label = { Text("Intención (opcional)") },
           placeholder = { Text("Ej. Calma diaria y gratitud") },
           singleLine = true,
+          shape = RoundedCornerShape(12.dp),
           colors = dialogFieldColors(),
           modifier = Modifier.testTag("input_mantra_intencion"),
         )
@@ -642,7 +572,8 @@ private fun CreateMantraDialog(
       Button(
         onClick = { onSave(title, tag, text, meaning) },
         enabled = title.isNotBlank() && text.isNotBlank(),
-        colors = ButtonDefaults.buttonColors(containerColor = MantraEmerald),
+        colors = ButtonDefaults.buttonColors(containerColor = HealingGreenDarkEnd),
+        shape = RoundedCornerShape(12.dp),
         modifier = Modifier.testTag("btn_guardar_mantra_nuevo"),
       ) {
         Text("Guardar mantra", color = Color.White, fontWeight = FontWeight.Bold)
@@ -661,8 +592,11 @@ private fun dialogFieldColors() =
   OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color.White,
     unfocusedTextColor = Color.White,
+    focusedContainerColor = NightIndigoBg,
+    unfocusedContainerColor = NightIndigoBg,
     focusedBorderColor = MoonGold,
-    unfocusedBorderColor = Color.White.copy(alpha = 0.3f),
+    unfocusedBorderColor = MoonAmber.copy(alpha = 0.35f),
     focusedLabelColor = MoonGold,
     unfocusedLabelColor = MutedLavender,
+    cursorColor = MoonGold,
   )

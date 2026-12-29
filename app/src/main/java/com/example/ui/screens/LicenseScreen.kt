@@ -377,6 +377,7 @@ fun LicenseScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
           ) {
+            val licenseFlash = com.example.ui.components.rememberSelectionFlash("license_dur_flash")
             durationOptions.forEach { dur ->
               val isSelected = selectedDuration == dur
               val priceLabel = remoteConfig.formattedPrice(selectedPlan, dur)
@@ -387,9 +388,11 @@ fun LicenseScreen(
                     .clip(CircleShape)
                     .clickable { selectedDuration = dur },
                 shape = CircleShape,
-                color = if (isSelected) DeepNightCard else Color(0xFFF3F4F6),
+                color =
+                  if (isSelected) androidx.compose.ui.graphics.lerp(DeepNightCard, Color(0xFF1F2A56), licenseFlash)
+                  else Color(0xFFF3F4F6),
                 border =
-                  if (isSelected) BorderStroke(1.5.dp, MoonGoldWarm)
+                  if (isSelected) BorderStroke((1.5f + 0.8f * licenseFlash).dp, androidx.compose.ui.graphics.lerp(MoonGoldWarm, MoonGold, licenseFlash))
                   else BorderStroke(1.dp, Color(0xFFD1D5DB)),
               ) {
                 Text(
