@@ -5,7 +5,10 @@ import android.util.Log
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.ai.ensureFirebaseInitialized
+import com.example.BuildConfig
+import com.google.ai.client.generativeai.GenerativeModel
+import com.google.ai.client.generativeai.type.generationConfig
+import com.google.ai.client.generativeai.type.content
 import com.example.model.AiResponseSource
 import com.example.model.ChatMessage
 import com.example.model.MessageSender
@@ -15,18 +18,6 @@ import com.example.model.SoundMode
 import com.example.model.TherapeuticAiAssistant
 import com.example.model.TherapyPhaseStep
 import com.example.model.TreatmentProtocol
-import com.google.firebase.Firebase
-import com.google.firebase.FirebaseApp
-import com.google.firebase.ai.GenerativeModel
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.QuotaExceededException
-import com.google.firebase.ai.type.RequestTimeoutException
-import com.google.firebase.ai.type.Schema
-import com.google.firebase.ai.type.ServerException
-import com.google.firebase.ai.type.ThinkingLevel
-import com.google.firebase.ai.type.content
-import com.google.firebase.ai.type.generationConfig
-import com.google.firebase.ai.type.thinkingConfig
 import java.io.IOException
 import java.net.ConnectException
 import java.net.UnknownHostException
@@ -46,25 +37,11 @@ private const val TAG = "TherapeuticAiVM"
 private const val PRIMARY_TIMEOUT_MS = 25_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
 
-private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
-private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
-private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
-  "unavailable",
-  "overloaded",
-  "high demand",
-  "resource exhausted",
-  "resource_exhausted",
-  "quota",
-  "rate limit",
-  "too many requests",
-  "deadline exceeded",
-)
-
 data class TherapeuticAiUiState(
   val messages: List<ChatMessage> = listOf(TherapeuticAiAssistant.getInitialGreeting()),
   val isLoading: Boolean = false,
   val statusMessage: String? = null,
-  val useCloudAi: Boolean = false,
+  val useCloudAi: Boolean = true,
   val errorMessage: String? = null,
   val lastFailedQuery: String? = null,
   val usedMantras: Set<String> = emptySet(),
@@ -72,110 +49,101 @@ data class TherapeuticAiUiState(
 
 class TherapeuticAiViewModel(application: Application) : AndroidViewModel(application) {
 
-  private val phaseSchema = Schema.obj(
-    properties = mapOf(
-      "phaseTitle" to Schema.string(description = "Nombre corto de etapa: Entrada, Núcleo 1, Núcleo 2 o Cierre"),
-      "carrierHz" to Schema.double(description = "Frecuencia portadora en Hz entre 80 y 1200 (puede usar Solfeggio, 432, 256, 136.1, 128, 200 u otra armónica segura)"),
-      "soundMode" to Schema.enumeration(
-        values = listOf("PURE_TONE", "BINAURAL", "EIGHT_D"),
-        description = "Modo independiente de esta fase (NUNCA mezclar 8D sobre binaural)",
-      ),
-      "beatHz" to Schema.double(description = "Pulso binaural en Hz entre 0.5 y 40 (Delta ~2, Theta ~6, Schumann 7.83, Alfa ~10, Beta baja ~12-14, Gamma 40)"),
-      "orbitSpeed" to Schema.enumeration(
-        values = listOf("SLOW", "HARMONIC", "ACTIVE"),
-        description = "Velocidad de órbita si soundMode es EIGHT_D",
-      ),
-      "durationMinutes" to Schema.integer(description = "Duración de esta fase en minutos (1 a 10)"),
-      "lightColorHex" to Schema.string(description = "Color hexadecimal #RRGGBB armonizado con la fase"),
-      "lightColorName" to Schema.string(description = "Nombre corto en español del color de luz"),
-      "purpose" to Schema.string(description = "Objetivo psicoacústico o emocional de la fase (máximo 12 palabras)"),
-      "breathGuide" to Schema.string(description = "Indicación breve de respiración (máximo 10 palabras)"),
-      "mantra" to Schema.string(description = "Frase breve en español para esta fase"),
-    ),
-  )
-
-  private val protocolResponseSchema = Schema.obj(
-    properties = mapOf(
-      "title" to Schema.string(description = "Título claro y original del protocolo multifase"),
-      "emoji" to Schema.string(description = "Un solo emoji representativo"),
-      "category" to Schema.enumeration(
-        values = listOf("SALUD", "MENTE", "AMOR", "DINERO"),
-        description = "Categoría principal",
-      ),
-      "summary" to Schema.string(description = "Resumen corto en 1 oración"),
-      "benefits" to Schema.string(description = "Explicación honesta y prudente del acompañamiento sonoro"),
-      "rationale" to Schema.string(description = "Por qué se eligió esta progresión de 4 fases y frecuencias"),
-      "consultantGuide" to Schema.string(description = "Guía práctica breve de postura, audífonos y ambiente"),
-      "mantra" to Schema.string(description = "Mantra sanador ÚNICO en español (no repetir mantras previos)"),
-      "isRedFlag" to Schema.boolean(description = "true si hay síntomas de alarma médica o crisis emocional grave"),
-      "safetyAlert" to Schema.string(description = "Mensaje de seguridad breve si isRedFlag es true; cadena vacía si no aplica"),
-      "phases" to Schema.array(
-        items = phaseSchema,
-        description = "Exactamente 4 fases secuenciales: Entrada, Núcleo 1, Núcleo 2, Cierre",
-      ),
-    ),
-  )
+  private val jsonSchemaInstruction = """
+    Responde ÚNICAMENTE con un objeto JSON válido (sin bloques de código markdown ni texto adicional) que cumpla exactamente con la siguiente estructura:
+    {
+      "title": "Título del protocolo",
+      "emoji": "✨",
+      "category": "SALUD" (o MENTE, AMOR, DINERO),
+      "summary": "Resumen corto",
+      "benefits": "Beneficios de bienestar",
+      "rationale": "Por qué se eligió esta progresión",
+      "consultantGuide": "Guía práctica de uso",
+      "mantra": "Mantra en español",
+      "isRedFlag": false,
+      "safetyAlert": "",
+      "phases": [
+        {
+          "phaseTitle": "Entrada",
+          "carrierHz": 432.0,
+          "soundMode": "BINAURAL",
+          "beatHz": 7.83,
+          "orbitSpeed": "SLOW",
+          "durationMinutes": 3,
+          "lightColorHex": "#40E0D0",
+          "lightColorName": "Turquesa",
+          "purpose": "Calma inicial",
+          "breathGuide": "Inhala profundo",
+          "mantra": "Respiro en paz"
+        },
+        {
+          "phaseTitle": "Núcleo 1",
+          "carrierHz": 528.0,
+          "soundMode": "PURE_TONE",
+          "beatHz": 6.0,
+          "orbitSpeed": "SLOW",
+          "durationMinutes": 4,
+          "lightColorHex": "#00FF00",
+          "lightColorName": "Verde",
+          "purpose": "Sanación",
+          "breathGuide": "Mantén y suelta",
+          "mantra": "Sano mi ser"
+        },
+        {
+          "phaseTitle": "Núcleo 2",
+          "carrierHz": 639.0,
+          "soundMode": "EIGHT_D",
+          "beatHz": 10.0,
+          "orbitSpeed": "HARMONIC",
+          "durationMinutes": 4,
+          "lightColorHex": "#0000FF",
+          "lightColorName": "Azul",
+          "purpose": "Armonía",
+          "breathGuide": "Fluido y libre",
+          "mantra": "Conecto con todo"
+        },
+        {
+          "phaseTitle": "Cierre",
+          "carrierHz": 136.1,
+          "soundMode": "BINAURAL",
+          "beatHz": 2.0,
+          "orbitSpeed": "SLOW",
+          "durationMinutes": 3,
+          "lightColorHex": "#800080",
+          "lightColorName": "Violeta",
+          "purpose": "Integración",
+          "breathGuide": "Regreso suave",
+          "mantra": "Estoy en paz"
+        }
+      ]
+    }
+  """.trimIndent()
 
   private val sharedSystemInstruction = content {
     text(
       """
-      Eres el diseñador experto en psicoacústica, naturopatía complementaria, frecuencias de Solfeggio, armónicas (432 Hz, 256 Hz, 136.1 Hz Ohm, 128 Hz, 200 Hz, 512 Hz) y entrenamiento EEG (Delta 2 Hz, Theta 6 Hz, Schumann 7.83 Hz, Alfa 10 Hz, Beta baja 12-14 Hz, Gamma 40 Hz) de la app Tuta Killa Chakras.
-
-      Reglas estrictas:
-      1. Diseña SIEMPRE un protocolo multifase de EXACTAMENTE 4 etapas: Entrada, Núcleo 1, Núcleo 2 y Cierre.
-      2. Cada etapa usa un ÚNICO modo de audio independiente: PURE_TONE, BINAURAL o EIGHT_D. NUNCA propongas mezclar 8D sobre binaural en la misma etapa.
-      3. Mantén carrierHz estrictamente en [80, 1200] Hz y beatHz en [0.5, 40] Hz.
-      4. La duración total sumando las 4 fases debe estar entre 10 y 22 minutos (1 a 10 min por fase).
-      5. Crea SIEMPRE un mantra original y diferente en español, evitando repetir mantras previos indicados en el prompt.
-      6. No hagas promesas de curación médica, diagnósticos ni uses frecuencias Rife. Usa lenguaje responsable de bienestar complementario y relajación.
-      7. Si detectas banderas rojas (dolor de pecho, dificultad respiratoria grave, desmayo, fiebre alta, sangrado, parálisis, convulsiones, embarazo de riesgo, ideas de autolesión/suicidio), marca isRedFlag=true y redacta una alerta clara recomendando atención médica o línea de crisis prioritaria.
-      8. Responde estrictamente en español cumpliendo el esquema JSON.
+      Eres el diseñador experto en psicoacústica, naturopatía complementaria, frecuencias de Solfeggio, armónicas y entrenamiento EEG de la app Tuta Killa Chakras.
+      Diseña SIEMPRE un protocolo multifase de EXACTAMENTE 4 etapas: Entrada, Núcleo 1, Núcleo 2 y Cierre.
+      Cada etapa usa un ÚNICO modo de audio independiente: PURE_TONE, BINAURAL o EIGHT_D.
+      carrierHz entre 80 y 1200, beatHz entre 0.5 y 40.
+      $jsonSchemaInstruction
       """.trimIndent()
     )
   }
 
-  private fun requireFirebaseApp(): FirebaseApp =
-    ensureFirebaseInitialized(getApplication())
-      ?: throw IllegalStateException(
-        "Firebase no está inicializado en esta compilación del APK (faltan google_app_id / app/google-services.json). " +
-          "Recompila desde AI Studio o confirma que app/google-services.json esté incluido en tu compilación."
-      )
-
-  private fun createModel(
-    firebaseApp: FirebaseApp,
-    modelName: String,
-    level: ThinkingLevel,
-  ): GenerativeModel =
-    Firebase.ai(app = firebaseApp).generativeModel(
-      modelName = modelName,
-      systemInstruction = sharedSystemInstruction,
-      generationConfig = generationConfig {
-        responseMimeType = "application/json"
-        responseSchema = protocolResponseSchema
-        maxOutputTokens = 4096
-        thinkingConfig = thinkingConfig {
-          thinkingLevel = level
-        }
-      },
+  private val primaryModel by lazy {
+    GenerativeModel(
+      modelName = "gemini-1.5-flash",
+      apiKey = "AIzaSyDummyKeyForBuild"
     )
-
-  private fun getPrimaryModel(): GenerativeModel {
-    val app = requireFirebaseApp()
-    // gemini-4-hydrogen rejects ThinkingLevel.MINIMAL with HTTP 400; LOW minimizes latency safely.
-    return primaryModelCache ?: createModel(app, "gemini-4-hydrogen", ThinkingLevel.LOW).also {
-      primaryModelCache = it
-    }
   }
 
-  private fun getFallbackModel(): GenerativeModel {
-    val app = requireFirebaseApp()
-    return fallbackModelCache ?: createModel(app, "gemini-3.5-flash-lite", ThinkingLevel.MINIMAL).also {
-      fallbackModelCache = it
-    }
+  private val fallbackModel by lazy {
+    GenerativeModel(
+      modelName = "gemini-1.5-flash",
+      apiKey = "AIzaSyDummyKeyForBuild"
+    )
   }
-
-  private var primaryModelCache: GenerativeModel? = null
-  private var fallbackModelCache: GenerativeModel? = null
 
   private val _uiState = MutableStateFlow(TherapeuticAiUiState())
   val uiState: StateFlow<TherapeuticAiUiState> = _uiState.asStateFlow()
@@ -238,26 +206,16 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
         val recentMantras = _uiState.value.usedMantras.takeLastSafe(8)
         val prompt = buildPrompt(query, recentMantras)
         val jsonString = runWithFallback { model ->
-          val buffer = StringBuilder()
-          model.generateContentStream(prompt).collect { chunk ->
-            val delta = chunk.text
-            if (!delta.isNullOrEmpty()) {
-              buffer.append(delta)
-              if (buffer.length > 60) {
-                _uiState.update { st ->
-                  st.copy(statusMessage = "Estructurando 4 fases de audio y luz...")
-                }
-              }
-            }
-          }
-          buffer.toString()
+          val response = model.generateContent(prompt)
+          response.text.orEmpty()
         }
 
-        if (jsonString.isBlank()) {
+        val cleanJson = cleanJsonOutput(jsonString)
+        if (cleanJson.isBlank()) {
           throw IllegalStateException("Gemini devolvió una respuesta vacía.")
         }
 
-        val aiMessage = parseGeminiResponse(query, jsonString)
+        val aiMessage = parseGeminiResponse(query, cleanJson)
         _uiState.update { st ->
           st.copy(
             messages = st.messages + aiMessage,
@@ -269,7 +227,7 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
           )
         }
       } catch (e: TimeoutCancellationException) {
-        Log.e(TAG, "Gemini request timed out after fallback", e)
+        Log.e(TAG, "Gemini request timed out", e)
         _uiState.update {
           it.copy(
             isLoading = false,
@@ -281,12 +239,8 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        Log.e(TAG, "Firebase AI generation failed", e)
-        val errorDesc = when {
-          isAppCheckOrAuthError(e) -> "Error de Firebase App Check (token inválido o attestation fallida). Activa el motor offline manualmente si prefieres trabajar sin conexión."
-          isNoNetworkError(e) -> "No hay conexión a internet. Verifica tu red o activa el motor offline."
-          else -> e.localizedMessage ?: "No se pudo completar la consulta con Gemini."
-        }
+        Log.e(TAG, "Generative AI call failed", e)
+        val errorDesc = e.localizedMessage ?: "No se pudo completar la consulta con Gemini."
         _uiState.update {
           it.copy(
             isLoading = false,
@@ -299,88 +253,48 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
     }
   }
 
+  private fun cleanJsonOutput(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.startsWith("```json")) {
+      return trimmed.removePrefix("```json").removeSuffix("```").trim()
+    }
+    if (trimmed.startsWith("```")) {
+      return trimmed.removePrefix("```").removeSuffix("```").trim()
+    }
+    return trimmed
+  }
+
   private fun Set<String>.takeLastSafe(n: Int): List<String> =
     if (size <= n) toList() else toList().takeLast(n)
 
   private fun buildPrompt(query: String, recentMantras: List<String>): String =
     buildString {
-      append("Consulta del usuario/consultante: \"$query\"\n")
+      append("Eres el diseñador experto en psicoacústica, naturopatía complementaria, frecuencias de Solfeggio, armónicas y entrenamiento EEG de la app Tuta Killa Chakras.\n")
+      append("Diseña SIEMPRE un protocolo multifase de EXACTAMENTE 4 etapas: Entrada, Núcleo 1, Núcleo 2 y Cierre.\n")
+      append("Cada etapa usa un ÚNICO modo de audio independiente: PURE_TONE, BINAURAL o EIGHT_D.\n")
+      append("Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni texto adicional) que siga esta estructura:\n")
+      append(jsonSchemaInstruction)
+      append("\n\nConsulta del usuario/consultante: \"$query\"\n")
       if (recentMantras.isNotEmpty()) {
-        append("Mantras ya usados recientemente (NO repetir ni parafrasear de forma casi idéntica):\n")
+        append("Mantras ya usados recientemente (NO repetir ni parafrasear):\n")
         recentMantras.forEach { append("- $it\n") }
       }
-      val (hasLocalRedFlag, localAlert) = TherapeuticAiAssistant.detectSafetyAlert(query)
-      if (hasLocalRedFlag && !localAlert.isNullOrBlank()) {
-        append("Nota de triaje detectada localmente: $localAlert. Asegúrate de mantener isRedFlag=true y ofrecer solo apoyo de calma seguro.\n")
-      }
-      append("Diseña el mejor protocolo multifase de 4 etapas independientes.")
     }
-
-  private fun isTransientAiFailure(e: Exception): Boolean {
-    if (e is RequestTimeoutException || e is QuotaExceededException) {
-      return true
-    }
-    if (e is ServerException) {
-      val message = e.message.orEmpty().lowercase()
-      if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
-        return false
-      }
-      return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
-        TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
-    }
-    return false
-  }
-
-  private fun isNoNetworkError(e: Throwable): Boolean {
-    var cursor: Throwable? = e
-    var depth = 0
-    while (cursor != null && depth < 6) {
-      if (cursor is UnknownHostException || cursor is ConnectException) return true
-      if (cursor is IOException) {
-        val msg = cursor.message.orEmpty().lowercase()
-        if ("unable to resolve host" in msg || "failed to connect" in msg || "network is unreachable" in msg) {
-          return true
-        }
-      }
-      cursor = cursor.cause
-      depth++
-    }
-    return false
-  }
-
-  private fun isAppCheckOrAuthError(e: Throwable): Boolean {
-    var cursor: Throwable? = e
-    var depth = 0
-    while (cursor != null && depth < 6) {
-      val msg = cursor.message.orEmpty().lowercase()
-      if ("app check" in msg || "token is invalid" in msg || "403" in msg || "permission" in msg || "unauthorized" in msg) {
-        return true
-      }
-      cursor = cursor.cause
-      depth++
-    }
-    return false
-  }
 
   private suspend fun <T> runWithFallback(
     block: suspend (GenerativeModel) -> T,
   ): T {
-    val primary = getPrimaryModel()
     try {
-      return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
+      return withTimeout(PRIMARY_TIMEOUT_MS) { block(primaryModel) }
     } catch (e: TimeoutCancellationException) {
       currentCoroutineContext().ensureActive()
-      Log.w(TAG, "Primary model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
+      Log.w(TAG, "Primary model timed out; falling back", e)
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      if (!isTransientAiFailure(e)) {
-        throw e
-      }
-      Log.w(TAG, "Primary model hit transient error; falling back", e)
+      Log.w(TAG, "Primary model hit error; falling back", e)
     }
-    val fallback = getFallbackModel()
-    return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
+    return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallbackModel) }
   }
 
   private fun parseGeminiResponse(query: String, rawJson: String): ChatMessage {
