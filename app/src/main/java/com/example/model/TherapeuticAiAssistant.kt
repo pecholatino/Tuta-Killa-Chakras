@@ -165,7 +165,8 @@ object TherapeuticAiAssistant {
       defaultKeywords = listOf(
         "insomnio" to 6, "dormir" to 5, "sueno" to 5, "desvelo" to 5, "noche" to 4,
         "acostar" to 4, "cama" to 3, "dormirme" to 5, "no puedo dormir" to 6, "conciliar" to 5,
-        "mente activa de noche" to 5, "trasnochar" to 4, "vigilia" to 4
+        "mente activa de noche" to 5, "trasnochar" to 4, "vigilia" to 4,
+        "no pego el ojo" to 6, "duermo mal" to 6, "mal dormir" to 5, "desvelado" to 5
       ),
       phaseTemplates = listOf(
         PhaseTemplate("Entrada", 432.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.SLOW, 3, "#3B82F6", "Azul crepúsculo", "Desacelerar el flujo mental", "Inhala 4 s · exhala 6 s", "Dejo ir todo pendiente del día; mi mente se aquieta."),
@@ -256,7 +257,8 @@ object TherapeuticAiAssistant {
       defaultKeywords = listOf(
         "ansiedad" to 6, "panico" to 6, "crisis" to 5, "agobio" to 5, "asfixia" to 4,
         "taquicardia" to 5, "nervios" to 4, "angustia" to 5, "miedo repentino" to 5,
-        "abrumad" to 4, "desesperad" to 4, "nerviosismo" to 4, "palpitac" to 4
+        "abrumad" to 4, "desesperad" to 4, "nerviosismo" to 4, "palpitac" to 4,
+        "miedo" to 4, "hablar en publico" to 5, "sobrepensar" to 5, "temblor" to 4, "estresado" to 4
       ),
       phaseTemplates = listOf(
         PhaseTemplate("Entrada", 528.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.SLOW, 3, "#40E0D0", "Turquesa sereno", "Contención sonora envolvente", "Inhala 4 s · exhala 6 s", "Aquí y ahora estoy a salvo; esta sensación pasará."),
@@ -315,7 +317,7 @@ object TherapeuticAiAssistant {
       guide = "Habitación a oscuras. Coloca una toalla fresca en la frente o nuca. Volumen muy bajo para no saturar los tímpanos.",
       rationale = "Las frecuencias sonoras muy graves reducen la vasodilatación dolorosa sin provocar rebote acústico.",
       defaultKeywords = listOf(
-        "dolor de cabeza" to 6, "cefalea" to 6, "migrana" to 6, "sienes" to 5, "frente" to 4,
+        "dolor de cabeza" to 6, "cefalea" to 6, "migrana" to 6, "cabeza" to 5, "sienes" to 5, "frente" to 4,
         "jaqueca" to 6, "pesadez en la cabeza" to 5, "craneo" to 4, "ojos cansados" to 4, "nuca" to 4
       ),
       phaseTemplates = listOf(
@@ -345,8 +347,9 @@ object TherapeuticAiAssistant {
       rationale = "La combinación de 174 Hz Solfeggio con pulsos Delta (2.5 Hz) facilita la despolarización de la placa motora muscular.",
       defaultKeywords = listOf(
         "espalda" to 5, "cuello" to 5, "trapecios" to 5, "lumbar" to 5, "lumbago" to 6,
-        "contractura" to 5, "nudo" to 4, "muscular" to 4, "rigidez" to 4, "columna" to 4,
-        "ciatica" to 5, "torticulis" to 5, "hombro" to 4
+        "contractura" to 5, "nudo" to 4, "muscular" to 5, "rigidez" to 4, "columna" to 4,
+        "ciatica" to 5, "torticulis" to 5, "hombro" to 4, "hombros" to 4, "tension" to 4,
+        "calambre" to 4, "articulac" to 4
       ),
       phaseTemplates = listOf(
         PhaseTemplate("Entrada", 432.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#F59E0B", "Ámbar cálido", "Aclimatación y calor corporal", "Inhala 4 s · exhala 6 s soltando hombros", "Permito que la coraza de mi espalda comience a ceder."),
@@ -374,9 +377,10 @@ object TherapeuticAiAssistant {
       guide = "Coloca tu mano derecha tibia sobre la boca del estómago y la izquierda sobre el ombligo. Respira inflando suavemente el vientre al inhalar.",
       rationale = "La frecuencia 528 Hz (Plexo Solar Manipura) asociada a ondas Theta/Schumann reduce la liberación de acetilcolina espasmogénica.",
       defaultKeywords = listOf(
-        "estomago" to 5, "gastritis" to 6, "digestion" to 5, "colon" to 5, "nudo en el estomago" to 6,
+        "estomago" to 5, "gastritis" to 6, "digestion" to 5, "mala digestion" to 6, "indigestion" to 6,
+        "colon" to 5, "nudo en el estomago" to 6, "dolor de estomago" to 6,
         "acidez" to 5, "reflujo" to 4, "panza" to 4, "vientre" to 4, "hinchazon" to 4,
-        "gases" to 4, "espasmo" to 4, "intestino" to 4, "pesadez estomacal" to 5
+        "gases" to 4, "espasmo" to 4, "intestino" to 4, "pesadez estomacal" to 5, "nauseas" to 4, "colico" to 5
       ),
       phaseTemplates = listOf(
         PhaseTemplate("Entrada", 528.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.SLOW, 3, "#FBBF24", "Dorado suave", "Distensión gástrica envolvente", "Inhala inflando vientre · exhala lento", "Llevo calidez y serenidad al centro de mi abdomen."),
@@ -644,9 +648,10 @@ object TherapeuticAiAssistant {
       guide = "Siéntate en postura meditativa con la coronilla apuntando al cielo. Mantén los ojos entornados y siente la coronilla receptiva.",
       rationale = "963 Hz produce una resonancia acústica pura en cavidad craneal alta favoreciendo la quietud meditativa más profunda.",
       defaultKeywords = listOf(
-        "chakra corona" to 6, "sahasrara" to 6, "septimo chakra" to 6, "espiritual" to 5,
+        "chakra corona" to 6, "sahasrara" to 6, "septimo chakra" to 6, "chakra" to 5, "chakras" to 5,
+        "meditar" to 5, "meditacion" to 5, "espiritual" to 5,
         "conexion cosmica" to 5, "meditacion profunda" to 5, "unidad" to 5, "hanaq pacha" to 5,
-        "iluminacion" to 4, "trascendencia" to 5, "silencio interior" to 5, "paz divina" to 5
+        "iluminacion" to 4, "trascendencia" to 5, "silencio interior" to 5, "paz divina" to 5, "pineal" to 5
       ),
       phaseTemplates = listOf(
         PhaseTemplate("Entrada", 528.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.SLOW, 3, "#A855F7", "Violeta etéreo", "Silenciar el ruido mundano", "Inhala 4 s · exhala 6 s", "Dejo fuera el bullicio; me abro al silencio sagrado."),
@@ -733,7 +738,8 @@ object TherapeuticAiAssistant {
       rationale = "La catarsis suave mediante tonos graves evita el pico de noradrenalina y restaura el control de la corteza prefrontal.",
       defaultKeywords = listOf(
         "ira" to 6, "rabia" to 6, "colera" to 6, "enojad" to 5, "enojo" to 5,
-        "frustrac" to 5, "impacienc" to 5, "furios" to 5, "molest" to 4, "agresiv" to 4
+        "frustrac" to 5, "impacienc" to 5, "furios" to 5, "molest" to 4, "agresiv" to 4,
+        "coraje" to 5, "irritab" to 5, "impaciente" to 5
       ),
       phaseTemplates = listOf(
         PhaseTemplate("Entrada", 396.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#991B1B", "Rojo tierra", "Descargar el fuego interno a tierra", "Inhala profundo · exhala con fuerza por la boca", "Suelto la necesidad de luchar; descargo este calor a la tierra."),
@@ -750,19 +756,114 @@ object TherapeuticAiAssistant {
     )
   )
 
+  private data class ScoredDomain(
+    val domain: ClinicalDomain,
+    val score: Int,
+  )
+
+  private val wordRegex = Regex("[a-z0-9]+")
+  private val vowelsRegex = Regex("[aeiou]")
+  private val repeatSpamRegex = Regex("(.)\\1{3,}")
+
+  private const val MIN_CLINICAL_SCORE = 8
+
   fun processUserQuery(
     query: String,
     recentMantras: Set<String> = emptySet(),
   ): ChatMessage {
     val cleanQuery = query.trim()
     val qNorm = normalize(cleanQuery)
+    val tokens = wordRegex.findAll(qNorm).map { it.value }.toList()
     val (isRedFlag, safetyAlert) = detectSafetyAlert(cleanQuery)
 
-    val domain = classifyBestDomain(qNorm)
-    val isNocturnal = qNorm.contains("noche") || qNorm.contains("dormir") || qNorm.contains("cama") || qNorm.contains("madrugada") || qNorm.contains("insomnio")
-    val isDiurnal = qNorm.contains("manana") || qNorm.contains("estudi") || qNorm.contains("trabaj") || qNorm.contains("dia") || qNorm.contains("examen")
-    val isExpress = qNorm.contains("rapido") || qNorm.contains("corto") || qNorm.contains("pocos minutos") || qNorm.contains("expres")
-    val isDeep = qNorm.contains("profundo") || qNorm.contains("largo") || qNorm.contains("fuerte") || qNorm.contains("cronico")
+    // 1. Urgencias médicas o crisis graves: priorizar seguridad y NO recetar audio como sustituto
+    if (isRedFlag && !safetyAlert.isNullOrBlank()) {
+      return ChatMessage(
+        id = "msg_${System.currentTimeMillis()}",
+        sender = MessageSender.AI_EXPERT,
+        text = buildString {
+          append("He leído con suma atención tu mensaje: *\"$cleanQuery\"*.\n\n")
+          append("⚠️ **Prioridad de Cuidado:**\n")
+          append("Por los síntomas que describes, no corresponde generar una sesión de audio en este momento. Por favor busca atención médica presencial o comunícate con servicios de urgencias / una persona de confianza de inmediato.")
+        },
+        recommendedProtocol = null,
+        generatedMantra = null,
+        source = AiResponseSource.OFFLINE_ENGINE,
+        safetyAlert = safetyAlert,
+        isRedFlag = true,
+        rationale = "Protocolo omitido por prioridad clínica de seguridad.",
+      )
+    }
+
+    // 2. Ruido, símbolos o texto sin sentido (ej. "1234", "asdfg", "xxx")
+    if (isNoiseOrGibberish(qNorm, tokens)) {
+      return conversationalReply(
+        text = buildString {
+          append("No logré interpretar un mensaje claro en *\"$cleanQuery\"*.\n\n")
+          append("Por favor cuéntame con tus palabras qué molestia física, emocional, problema para dormir o meta de bienestar te gustaría trabajar hoy.")
+        }
+      )
+    }
+
+    // 3. Evaluación semántica clínica contra la base de conocimiento
+    val scored = scoreDomains(qNorm, tokens)
+    val best = scored.firstOrNull()
+    val secondary = scored.getOrNull(1)?.takeIf { it.score >= MIN_CLINICAL_SCORE && it.domain.id != best?.domain?.id }
+
+    // Si no alcanza el umbral clínico mínimo, clasificar conversación natural o rechazar incoherencia
+    if (best == null || best.score < MIN_CLINICAL_SCORE) {
+      // 3a. Saludo puro
+      if (isPureGreeting(tokens, qNorm)) {
+        return conversationalReply(
+          text = buildString {
+            append("¡Hola! Qué gusto saludarte. Estoy listo para acompañarte.\n\n")
+            append("Cuéntame cómo te sientes hoy o qué necesitas trabajar (por ejemplo: dificultad para dormir, estrés, dolor muscular o de cabeza, digestión nerviosa o enfoque para estudiar) y prepararé tu sesión a medida.")
+          }
+        )
+      }
+
+      // 3b. Agradecimiento / despedida / confirmación corta
+      if (isCourtesyOrClosing(tokens, qNorm)) {
+        return conversationalReply(
+          text = "Con mucho gusto. Aquí estoy cuando necesites consultar un síntoma o diseñar otra sesión terapéutica."
+        )
+      }
+
+      // 3c. Pregunta informativa sobre el uso de la app o las frecuencias
+      if (isEducationalQuestion(tokens, qNorm)) {
+        return conversationalReply(
+          text = buildEducationalAnswer(qNorm)
+        )
+      }
+
+      // 3d. Intención terapéutica válida pero demasiado vaga ("me siento mal", "tengo dolor", "ayuda")
+      if (isVagueTherapeuticIntent(tokens, qNorm)) {
+        return conversationalReply(
+          text = buildString {
+            append("Entiendo tu pedido (*\"$cleanQuery\"*), pero necesito un poco más de detalle para elegir las frecuencias correctas.\n\n")
+            append("**¿Qué te ocurre exactamente?** Por ejemplo:\n")
+            append("• ¿Es un dolor físico en alguna zona (cabeza, cuello, espalda, estómago, mandíbula)?\n")
+            append("• ¿Se trata de insomnio, ansiedad, cansancio o carga emocional?\n\n")
+            append("En cuanto me des ese detalle, diseñaré tu protocolo de 4 fases.")
+          }
+        )
+      }
+
+      // 3e. Entrada incoherente o fuera de dominio ("perro", "mesa", "sillae", etc.)
+      return conversationalReply(
+        text = buildString {
+          append("No identifiqué ningún síntoma físico, estado emocional, problema de sueño ni objetivo de bienestar en *\"$cleanQuery\"*.\n\n")
+          append("Como asistente terapéutico de Tuta Killa, solo diseño protocolos cuando existe una necesidad real de salud integral o armonización (como insomnio, estrés, ansiedad, migraña, contracturas, digestión nerviosa, duelo, enfoque o chakras).\n\n")
+          append("¿Cómo te sientes hoy o qué molestia deseas aliviar?")
+        }
+      )
+    }
+
+    val domain = best.domain
+    val isNocturnal = hasAnyToken(tokens, setOf("noche", "dormir", "cama", "madrugada", "insomnio", "acostar", "desvelo"))
+    val isDiurnal = hasAnyToken(tokens, setOf("manana", "estudiar", "estudio", "trabajar", "trabajo", "dia", "examen", "oficina"))
+    val isExpress = hasAnyToken(tokens, setOf("rapido", "corto", "expres")) || qNorm.contains("pocos minutos")
+    val isDeep = hasAnyToken(tokens, setOf("profundo", "largo", "fuerte", "cronico", "cronica"))
 
     val phases = synthesizePhases(domain, isNocturnal, isDiurnal, isExpress, isDeep)
     val totalMinutes = phases.sumOf { it.durationMinutes }
@@ -801,6 +902,7 @@ object TherapeuticAiAssistant {
       protocol = multiPhaseProtocol,
       query = cleanQuery,
       domain = domain,
+      secondaryDomain = secondary?.domain,
       mantra = mantra,
       phases = phases,
       safetyAlert = safetyAlert,
@@ -817,46 +919,161 @@ object TherapeuticAiAssistant {
       generatedMantra = mantra,
       source = AiResponseSource.OFFLINE_ENGINE,
       safetyAlert = safetyAlert,
-      isRedFlag = isRedFlag,
+      isRedFlag = false,
       rationale = domain.rationale,
     )
   }
 
-  private fun classifyBestDomain(qNorm: String): ClinicalDomain {
-    var bestDomain = clinicalDomains.first { it.id == "estres_ansiedad_aguda" }
-    var highestScore = -1
+  private fun conversationalReply(text: String): ChatMessage =
+    ChatMessage(
+      id = "msg_${System.currentTimeMillis()}",
+      sender = MessageSender.AI_EXPERT,
+      text = text,
+      recommendedProtocol = null,
+      generatedMantra = null,
+      source = AiResponseSource.OFFLINE_ENGINE,
+    )
+
+  private fun hasAnyToken(tokens: List<String>, candidates: Set<String>): Boolean =
+    tokens.any { it in candidates }
+
+  private fun isNoiseOrGibberish(qNorm: String, tokens: List<String>): Boolean {
+    val lettersOnly = qNorm.filter { it in 'a'..'z' }
+    if (lettersOnly.length < 2) return true
+    if (repeatSpamRegex.containsMatchIn(lettersOnly)) return true
+    if (!vowelsRegex.containsMatchIn(lettersOnly)) return true
+    val allowedShort = setOf("ok", "si", "no", "fe", "paz", "atm")
+    if (tokens.size == 1 && tokens[0].length <= 2 && tokens[0] !in allowedShort) return true
+    // Detect random consonant clusters like "sxzq" or overly consonant-heavy nonsense
+    val hasValidToken = tokens.any { tok ->
+      tok.length >= 2 && vowelsRegex.containsMatchIn(tok)
+    }
+    return !hasValidToken
+  }
+
+  private fun isPureGreeting(tokens: List<String>, qNorm: String): Boolean {
+    val greetingWords = setOf("hola", "buenos", "buenas", "dias", "tardes", "noches", "saludos", "hey", "holi", "alo")
+    val fillerWords = setOf("como", "estas", "esta", "tal", "que", "todo", "bien", "amigo", "asistente", "doctor", "ia")
+    if (tokens.isEmpty()) return false
+    val hasGreeting = tokens.any { it in greetingWords } || qNorm.contains("que tal") || qNorm.contains("como estas")
+    return hasGreeting && tokens.all { it in greetingWords || it in fillerWords }
+  }
+
+  private fun isCourtesyOrClosing(tokens: List<String>, qNorm: String): Boolean {
+    val courtesyWords = setOf(
+      "gracias", "muchas", "agradezco", "ok", "vale", "perfecto", "genial", "excelente",
+      "entendido", "listo", "adios", "chao", "chau", "hasta", "luego", "nos", "vemos", "bien"
+    )
+    if (tokens.isEmpty()) return false
+    return tokens.all { it in courtesyWords } || qNorm == "de acuerdo"
+  }
+
+  private fun isEducationalQuestion(tokens: List<String>, qNorm: String): Boolean {
+    val metaTriggers = listOf(
+      "como funciona", "que es tuta killa", "quien eres", "que haces", "que puedes hacer",
+      "para que sirve", "audifonos", "auriculares", "binaural", "solfeggio", "schumann",
+      "sin internet", "offline", "como se usa", "como usar", "instrucciones", "que frecuencias"
+    )
+    return metaTriggers.any { qNorm.contains(it) } ||
+      (hasAnyToken(tokens, setOf("528", "432", "396", "639", "741", "852", "963", "174", "285", "417", "hz", "hertz")) &&
+        tokens.size <= 7)
+  }
+
+  private fun buildEducationalAnswer(qNorm: String): String =
+    when {
+      qNorm.contains("audifon") || qNorm.contains("auricular") || qNorm.contains("binaural") ->
+        "Los **pulsos binaurales** requieren audífonos estéreo porque envían una frecuencia ligeramente distinta a cada oído para sincronizar las ondas cerebrales (Delta para dormir, Theta para calma profunda, Alfa para enfoque). El **Tono Puro**, en cambio, puedes escucharlo sin audífonos o con altavoz."
+      qNorm.contains("528") || qNorm.contains("432") || qNorm.contains("solfeggio") || qNorm.contains("hz") || qNorm.contains("hertz") ->
+        "Las **frecuencias Solfeggio y armónicas** (como 174 Hz para aliviar tensión física, 432 Hz para calma natural, 528 Hz para plexo solar y armonización, o 639 Hz para equilibrio emocional) se combinan en 4 fases secuenciales dentro de la app. Si me dices qué síntoma quieres tratar, te preparo la secuencia exacta."
+      else ->
+        "Soy el **Asistente Terapéutico de Tuta Killa**, integrado directamente en tu teléfono para funcionar incluso sin internet.\n\nAnalizo tus síntomas físicos, emocionales o de descanso y diseño **protocolos de 4 fases** (Entrada, Núcleo 1, Núcleo 2 y Cierre) con frecuencias armónicas, luz cromática y un mantra personalizado.\n\nCuéntame qué molestia o propósito quieres trabajar hoy."
+    }
+
+  private fun isVagueTherapeuticIntent(tokens: List<String>, qNorm: String): Boolean {
+    val vagueSignals = setOf(
+      "dolor", "duele", "molestia", "mal", "malestar", "enfermo", "enferma",
+      "sintoma", "sintomas", "ayuda", "ayudame", "necesito", "tratamiento",
+      "terapia", "protocolo", "frecuencia", "frecuencias", "consejo", "recomienda", "siento"
+    )
+    return tokens.any { it in vagueSignals } || qNorm.contains("me siento mal") || qNorm.contains("no me siento bien")
+  }
+
+  private fun scoreDomains(qNorm: String, tokens: List<String>): List<ScoredDomain> {
+    val results = mutableListOf<ScoredDomain>()
 
     for (domain in clinicalDomains) {
       var score = 0
       for ((kw, weight) in domain.defaultKeywords) {
         val normKw = normalize(kw)
-        if (qNorm.contains(normKw)) {
-          score += weight * 2
+        if (normKw.contains(' ')) {
+          val phraseRegex = Regex("""(?<![a-z0-9])${Regex.escape(normKw)}(?![a-z0-9])""")
+          if (phraseRegex.containsMatchIn(qNorm)) {
+            score += weight * 2
+          } else {
+            val parts = normKw.split(' ').filter { it.length >= 3 }
+            if (parts.isNotEmpty() && parts.all { part -> tokens.any { it == part || (part.length >= 5 && it.startsWith(part)) } }) {
+              score += weight + 2
+            }
+          }
         } else {
-          // Check word roots
-          val words = normKw.split(" ")
-          val matches = words.count { w -> w.length >= 4 && qNorm.contains(w) }
-          if (matches > 0) {
-            score += matches * weight
+          val matchedExactOrStem =
+            if (normKw.length <= 4) {
+              tokens.any { it == normKw }
+            } else {
+              tokens.any { it == normKw || it.startsWith(normKw) }
+            }
+
+          if (matchedExactOrStem) {
+            score += weight * 2
+          } else if (normKw.length >= 5) {
+            // Tolerancia controlada a errores tipográficos reales (ej. "insomio", "anciedad", "estomgo")
+            val hasFuzzyMatch = tokens.any { token ->
+              token.length >= 5 &&
+                abs(token.length - normKw.length) <= 1 &&
+                damerauLevenshtein(token, normKw) <= 1
+            }
+            if (hasFuzzyMatch) {
+              score += weight + 3
+            }
           }
         }
       }
 
-      // Check category match
-      if (domain.category == ProtocolCategory.DINERO && (qNorm.contains("dinero") || qNorm.contains("plata") || qNorm.contains("abundancia"))) {
-        score += 8
-      }
-      if (domain.category == ProtocolCategory.AMOR && (qNorm.contains("pareja") || qNorm.contains("perdon") || qNorm.contains("amor"))) {
-        score += 8
-      }
-
-      if (score > highestScore) {
-        highestScore = score
-        bestDomain = domain
+      if (score > 0) {
+        if (domain.category == ProtocolCategory.DINERO && hasAnyToken(tokens, setOf("dinero", "plata", "abundancia", "prosperidad", "deudas"))) {
+          score += 6
+        }
+        if (domain.category == ProtocolCategory.AMOR && hasAnyToken(tokens, setOf("pareja", "perdon", "amor", "corazon", "duelo"))) {
+          score += 6
+        }
+        results.add(ScoredDomain(domain, score))
       }
     }
 
-    return bestDomain
+    return results.sortedByDescending { it.score }
+  }
+
+  private fun damerauLevenshtein(a: String, b: String): Int {
+    val n = a.length
+    val m = b.length
+    val dp = Array(n + 1) { IntArray(m + 1) }
+    for (i in 0..n) dp[i][0] = i
+    for (j in 0..m) dp[0][j] = j
+    for (i in 1..n) {
+      for (j in 1..m) {
+        val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+        var v = minOf(
+          dp[i - 1][j] + 1,
+          dp[i][j - 1] + 1,
+          dp[i - 1][j - 1] + cost
+        )
+        if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) {
+          v = minOf(v, dp[i - 2][j - 2] + cost)
+        }
+        dp[i][j] = v
+      }
+    }
+    return dp[n][m]
   }
 
   private fun synthesizePhases(
@@ -986,13 +1203,13 @@ object TherapeuticAiAssistant {
     protocol: TreatmentProtocol,
     query: String,
     domain: ClinicalDomain,
+    secondaryDomain: ClinicalDomain? = null,
     mantra: String,
     phases: List<TherapyPhaseStep>,
     safetyAlert: String?,
     isNocturnal: Boolean,
     isDiurnal: Boolean,
   ): String {
-    val totalMin = phases.sumOf { it.durationMinutes }
     return buildString {
       append("He analizado con atención tu pedido: *\"$query\"*.\n\n")
 
@@ -1001,7 +1218,11 @@ object TherapeuticAiAssistant {
       }
 
       append("🌿 **Criterio Psicoacústico y Enfoque:**\n")
-      append("${domain.rationale}\n\n")
+      append("${domain.rationale}")
+      if (secondaryDomain != null) {
+        append(" Además, se integra apoyo complementario para ${secondaryDomain.summary.lowercase().trimEnd('.')}.")
+      }
+      append("\n\n")
 
       append("✨ **Beneficio Clave:**\n")
       append("${protocol.benefits}\n\n")

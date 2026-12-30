@@ -937,21 +937,22 @@ private fun formatAiMessageText(message: ChatMessage): AnnotatedString {
   if (message.sender == MessageSender.USER) return AnnotatedString(message.text)
 
   val raw = message.text
-  // Highlights the query/request between *"xxxx"* or *“xxxx”* or ("xxxx") in bright yellow
-  val queryPattern = Regex("""\*["“]?([^"”*]+)["”]?\*|\*\"([^\"]+)\"\*|\("([^"]+)"\)""")
+  // Highlights ONLY the user's petition between *"xxxx"* or ("xxxx") in bright yellow
+  val queryPattern = Regex("""(?<!\*)\*["“]([^"”*]+)["”]\*(?!\*)|\("([^"]+)"\)""")
   val mantraLiteral = message.generatedMantra?.trim()?.takeIf { it.isNotEmpty() }?.let { "\"$it\"" }
   val boldPattern = Regex("""\*\*([^*]+)\*\*""")
 
   val spans = mutableListOf<AiHighlightSpan>()
 
   queryPattern.findAll(raw).forEach { match ->
+    val innerText = match.groupValues[1].ifEmpty { match.groupValues[2] }
     spans.add(
       AiHighlightSpan(
         start = match.range.first,
         end = match.range.last + 1,
-        displayText = match.value,
+        displayText = "\"$innerText\"",
         style = SpanStyle(
-          color = Color(0xFFFFD54F), // Bright Warm Yellow for *"xxxx"* request
+          color = Color(0xFFFFD54F), // Amarillo brillante solo para el texto escrito de la petición
           fontWeight = FontWeight.Bold,
           fontSize = 13.8.sp,
         ),

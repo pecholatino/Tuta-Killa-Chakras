@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TherapeuticAiAssistantTest {
@@ -31,9 +32,69 @@ class TherapeuticAiAssistantTest {
     assertTrue(isFlag)
     assertNotNull(alert)
 
+    val redFlagMsg = TherapeuticAiAssistant.processUserQuery("Tengo dolor de pecho fuerte y falta de aire")
+    assertTrue(redFlagMsg.isRedFlag)
+    assertNull("Red flags must not generate audio treatment", redFlagMsg.recommendedProtocol)
+
     val (safeFlag, safeAlert) = TherapeuticAiAssistant.detectSafetyAlert("Necesito concentración para estudiar")
     assertFalse(safeFlag)
     assertEquals(null, safeAlert)
+  }
+
+  @Test
+  fun rejectsIncoherentUnrelatedWordsWithoutGeneratingTreatment() {
+    val incoherentInputs = listOf(
+      "perro",
+      "mesa",
+      "sillae",
+      "mentira",
+      "automovil rojo",
+      "receta de arroz",
+      "12345",
+      "asdfgh",
+    )
+    incoherentInputs.forEach { query ->
+      val msg = TherapeuticAiAssistant.processUserQuery(query)
+      assertNull("Incoherent input '$query' must not produce a treatment", msg.recommendedProtocol)
+      assertNull("Incoherent input '$query' must not produce a mantra", msg.generatedMantra)
+      assertTrue(msg.text.isNotBlank())
+    }
+  }
+
+  @Test
+  fun handlesGreetingsAndVagueRequestsWithoutForcingProtocol() {
+    val conversationalInputs = listOf(
+      "hola",
+      "buenos dias",
+      "gracias",
+      "como funciona esto",
+      "para que sirven los audifonos",
+      "me siento mal",
+      "tengo dolor",
+    )
+    conversationalInputs.forEach { query ->
+      val msg = TherapeuticAiAssistant.processUserQuery(query)
+      assertNull("Conversational/vague input '$query' should clarify before prescribing", msg.recommendedProtocol)
+      assertTrue(msg.text.isNotBlank())
+    }
+  }
+
+  @Test
+  fun handlesMinorTyposAndAllSampleSuggestions() {
+    val typoInsomnia = TherapeuticAiAssistant.processUserQuery("tengo mucho insomio")
+    assertEquals("sueno_profundo", typoInsomnia.recommendedProtocol?.id)
+
+    val typoAnxiety = TherapeuticAiAssistant.processUserQuery("siento mucha anciedad")
+    assertEquals("antiestres_samay", typoAnxiety.recommendedProtocol?.id)
+
+    val typoStomach = TherapeuticAiAssistant.processUserQuery("dolor de estomgo")
+    assertEquals("armonia_digestiva", typoStomach.recommendedProtocol?.id)
+
+    TherapeuticAiAssistant.sampleSuggestions.forEach { suggestion ->
+      val msg = TherapeuticAiAssistant.processUserQuery(suggestion)
+      assertNotNull("Sample suggestion '$suggestion' must produce a protocol", msg.recommendedProtocol)
+      assertEquals(4, msg.recommendedProtocol!!.multiPhaseSteps.size)
+    }
   }
 
   @Test
