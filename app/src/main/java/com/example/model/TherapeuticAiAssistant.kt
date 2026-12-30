@@ -805,6 +805,11 @@ object TherapeuticAiAssistant {
       )
     }
 
+    // 2b. Coherencia anatómica y sujeto humano (ej. "me duele la mesa y la silla", "me duele el gato", "mi perro tiene insomnio")
+    detectAbsurdOrNonHumanReply(cleanQuery, qNorm)?.let { replyText ->
+      return conversationalReply(text = replyText)
+    }
+
     // 3. Evaluación semántica clínica contra la base de conocimiento
     val scored = scoreDomains(qNorm, tokens)
     val best = scored.firstOrNull()
@@ -949,6 +954,126 @@ object TherapeuticAiAssistant {
       tok.length >= 2 && vowelsRegex.containsMatchIn(tok)
     }
     return !hasValidToken
+  }
+
+  private val humanPainTargets = setOf(
+    // Cabeza, rostro, boca y cuello
+    "cabeza", "craneo", "frente", "sien", "sienes", "nuca", "cuello", "cervical", "cervicales",
+    "garganta", "amigdalas", "oido", "oidos", "oreja", "orejas", "ojo", "ojos", "vista",
+    "cara", "rostro", "pomulo", "pomulos", "mejilla", "mejillas", "mandibula", "quijada",
+    "diente", "dientes", "muela", "muelas", "encia", "encias", "boca", "lengua", "nariz",
+    // Torso, espalda y extremidades
+    "hombro", "hombros", "trapecio", "trapecios", "omoplato", "omoplatos", "clavicula",
+    "brazo", "brazos", "antebrazo", "codo", "codos", "muneca", "munecas", "mano", "manos",
+    "dedo", "dedos", "palma", "espalda", "columna", "lumbar", "lumbares", "dorsal",
+    "cintura", "ciatica", "costilla", "costillas", "pecho", "torax", "corazon", "seno", "senos",
+    "pulmon", "pulmones", "estomago", "panza", "vientre", "abdomen", "barriga", "tripa", "tripas",
+    "colon", "intestino", "intestinos", "higado", "vesicula", "rinon", "rinones", "vejiga",
+    "cadera", "caderas", "pelvis", "ingle", "gluteo", "gluteos", "nalga", "nalgas",
+    "pierna", "piernas", "muslo", "muslos", "rodilla", "rodillas", "pantorrilla", "pantorrillas",
+    "gemelo", "gemelos", "espinilla", "tobillo", "tobillos", "pie", "pies", "talon", "talones",
+    "planta", "empeine",
+    // Tejidos, localizadores anatómicos y plano emocional válido
+    "musculo", "musculos", "tendon", "tendones", "ligamento", "ligamentos",
+    "hueso", "huesos", "articulacion", "articulaciones", "nervio", "nervios",
+    "piel", "cuerpo", "organismo", "mente", "alma", "espiritu", "vida", "ser",
+    "parte", "zona", "area", "region", "lado", "costado", "centro", "base", "punta", "fondo",
+    "mitad", "borde", "interior", "perdida", "ausencia", "separacion", "soledad", "tristeza",
+    "regla", "menstruacion", "colico", "colicos", "migrana", "cefalea", "gastritis", "lumbago",
+    // Pronombres / cuantificadores generales válidos después de "me duele"
+    "todo", "toda", "todos", "todas", "mucho", "mucha", "bastante", "demasiado",
+    "algo", "poco", "nada", "aqui", "aca", "ahi", "alli", "eso", "esto"
+  )
+
+  private val painQualifiers = setOf(
+    "fuerte", "intenso", "intensa", "horrible", "terrible", "agudo", "aguda",
+    "cronico", "cronica", "leve", "constante", "punzante", "muscular", "musculares",
+    "fisico", "fisica", "articular", "emocional", "profundo", "profunda",
+    "insoportable", "persistente", "general", "generalizado", "nocturno", "diurno",
+    "el", "la", "los", "las", "un", "una", "unos", "unas", "mi", "mis", "tu", "tus", "su", "sus"
+  )
+
+  private val nonHumanSubjects = setOf(
+    "perro", "perra", "perrito", "perrita", "cachorro", "cachorra",
+    "gato", "gata", "gatito", "gatita", "michi", "michis",
+    "mascota", "mascotas", "conejo", "hamster", "loro", "pajaro", "canario",
+    "pez", "peces", "tortuga", "caballo", "vaca", "cerdo", "gallina", "pollo",
+    "mesa", "silla", "sillon", "sofa", "escritorio", "estante", "armario", "puerta", "ventana",
+    "pared", "techo", "piso", "escalera", "alfombra", "cortina", "mueble", "muebles",
+    "carro", "auto", "coche", "camion", "moto", "bicicleta", "llanta",
+    "telefono", "celular", "computadora", "laptop", "tablet", "televisor", "tele", "nevera",
+    "refrigerador", "licuadora", "lavadora", "zapato", "zapatos", "tenis", "camisa", "pantalon",
+    "plato", "vaso", "cuchara", "tenedor", "cuchillo", "olla", "sarten", "llave", "llaves",
+    "cuaderno", "libro", "lapiz", "boligrafo", "piedra", "roca", "pelota", "muneco", "juguete",
+    "arbol", "maceta"
+  )
+
+  private val painWithDeterminerRegex = Regex(
+    """\b(?:me\s+duelen?|te\s+duelen?|le\s+duelen?|dolor(?:\s+(?:muy|tan|super|bastante|fuerte|intenso))?\s+(?:de|en))\s+(?:(?:mucho|mucha|bastante|demasiado|horrible|terrible)\s+)?(?:el|la|los|las|mi|mis|tu|tus|su|sus|un|una|unos|unas)\s+([a-z0-9]+)(?:\s+(?:y|e|o)\s+(?:el|la|los|las|mi|mis|tu|tus|su|sus|un|una|unos|unas)\s+([a-z0-9]+))?"""
+  )
+
+  private val bareDolorDeRegex = Regex(
+    """\bdolor\s+de\s+([a-z0-9]+)\b"""
+  )
+
+  private val nonHumanSubjectRegex = Regex(
+    """\b(?:el|la|los|las|mi|mis|tu|tus|su|sus|un|una|este|esta)\s+(${nonHumanSubjects.joinToString("|")})\s+(?:tiene|tienen|siente|sienten|sufre|sufren|padece|padecen|esta|estan|anda|andan|llora|lloran|duerme|duermen|no\s+puede\s+dormir|no\s+duerme|necesita)\b"""
+  )
+
+  private val firstPersonHumanSymptomRegex = Regex(
+    """\b(?:yo\s+(?:tengo|siento|estoy)|me\s+siento|estoy\s+(?:muy\s+)?(?:triste|mal|ansioso|ansiosa|estresado|estresada|preocupado|preocupada|desesperado|desesperada|en\s+duelo)|tengo\s+(?:mucha\s+)?(?:ansiedad|tristeza|pena|duelo|estres|angustia|insomnio))\b"""
+  )
+
+  private fun isValidHumanPainTarget(target: String): Boolean {
+    if (target.isBlank()) return true
+    if (target in humanPainTargets || target in painQualifiers) return true
+    if (target in nonHumanSubjects) return false
+    return target.length >= 5 && humanPainTargets.any { anatomy ->
+      anatomy.length >= 5 &&
+        abs(anatomy.length - target.length) <= 1 &&
+        damerauLevenshtein(target, anatomy) <= 1
+    }
+  }
+
+  private fun detectAbsurdOrNonHumanReply(cleanQuery: String, qNorm: String): String? {
+    val invalidPainTargets = linkedSetOf<String>()
+
+    painWithDeterminerRegex.findAll(qNorm).forEach { match ->
+      val firstTarget = match.groupValues.getOrNull(1).orEmpty()
+      val secondTarget = match.groupValues.getOrNull(2).orEmpty()
+      if (!isValidHumanPainTarget(firstTarget)) {
+        invalidPainTargets.add(firstTarget)
+      }
+      if (!isValidHumanPainTarget(secondTarget)) {
+        invalidPainTargets.add(secondTarget)
+      }
+    }
+
+    bareDolorDeRegex.findAll(qNorm).forEach { match ->
+      val target = match.groupValues.getOrNull(1).orEmpty()
+      if (!isValidHumanPainTarget(target)) {
+        invalidPainTargets.add(target)
+      }
+    }
+
+    if (invalidPainTargets.isNotEmpty()) {
+      val joinedTargets = invalidPainTargets.joinToString(" / ")
+      return buildString {
+        append("En tu mensaje *\"$cleanQuery\"* mencionas molestia o dolor en **$joinedTargets**, pero eso no corresponde a una parte del cuerpo humano ni a un síntoma terapéutico real.\n\n")
+        append("Como asistente de bienestar Tuta Killa, necesito un síntoma físico real (por ejemplo: cabeza, cuello, espalda, mandíbula, estómago) o una necesidad emocional o de descanso (insomnio, ansiedad, estrés, cansancio) para diseñar un tratamiento válido.")
+      }
+    }
+
+    val nonHumanMatch = nonHumanSubjectRegex.find(qNorm)
+    if (nonHumanMatch != null && !firstPersonHumanSymptomRegex.containsMatchIn(qNorm)) {
+      val subject = nonHumanMatch.groupValues[1]
+      return buildString {
+        append("En tu mensaje *\"$cleanQuery\"* haces referencia a **$subject**, y no a un síntoma en una persona.\n\n")
+        append("Los protocolos de Tuta Killa están pensados exclusivamente para el equilibrio físico, emocional y el descanso en seres humanos. Si tú personalmente sientes ansiedad, cansancio, insomnio o alguna molestia, cuéntame cómo te sientes y con gusto preparo tu sesión.")
+      }
+    }
+
+    return null
   }
 
   private fun isPureGreeting(tokens: List<String>, qNorm: String): Boolean {

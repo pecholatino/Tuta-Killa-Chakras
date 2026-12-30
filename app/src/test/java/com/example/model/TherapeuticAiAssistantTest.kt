@@ -107,4 +107,42 @@ class TherapeuticAiAssistantTest {
       used.add(mantra)
     }
   }
+
+  @Test
+  fun rejectsAbsurdPainTargetsAndNonHumanSubjects() {
+    val absurdInputs = listOf(
+      "me duele la mesa y la silla",
+      "me duele el gato",
+      "me duele mucho la silla",
+      "tengo dolor de zapato",
+      "dolor en la pared",
+      "mi perro tiene insomnio",
+      "mi gato esta triste",
+      "la silla tiene ansiedad",
+    )
+    absurdInputs.forEach { query ->
+      val msg = TherapeuticAiAssistant.processUserQuery(query)
+      assertNull("Absurd input '$query' must not produce a treatment", msg.recommendedProtocol)
+      assertNull("Absurd input '$query' must not produce a mantra", msg.generatedMantra)
+      assertFalse(
+        "Absurd input '$query' should explain non-human/non-anatomical rejection, got: ${msg.text}",
+        msg.text.contains("¿Qué te ocurre exactamente?")
+      )
+    }
+  }
+
+  @Test
+  fun acceptsValidAnatomicalPainQueries() {
+    val validQueries = listOf(
+      "me duele la cabeza",
+      "me duele mucho la cabeza y el cuello",
+      "me duele el estomago",
+      "tengo dolor de espalda baja",
+    )
+    validQueries.forEach { query ->
+      val msg = TherapeuticAiAssistant.processUserQuery(query)
+      assertNotNull("Valid query '$query' must produce a protocol", msg.recommendedProtocol)
+      assertEquals(4, msg.recommendedProtocol!!.multiPhaseSteps.size)
+    }
+  }
 }
