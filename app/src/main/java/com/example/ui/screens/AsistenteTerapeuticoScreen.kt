@@ -153,10 +153,10 @@ fun AsistenteTerapeuticoScreen(
             modifier =
               Modifier
                 .size(40.dp)
-                .background(Color(0xFFF59E0B).copy(alpha = 0.16f), CircleShape),
+                .background(Color(0xFF7C3AED).copy(alpha = 0.28f), CircleShape),
             contentAlignment = Alignment.Center,
           ) {
-            Text(text = "🧘", fontSize = 20.sp)
+            Text(text = "🤖", fontSize = 20.sp)
           }
           Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -168,7 +168,7 @@ fun AsistenteTerapeuticoScreen(
               overflow = TextOverflow.Ellipsis,
             )
             Text(
-              text = if (aiState.useCloudAi) "Híbrido · Gemini + Motor Experto" else "Motor Experto Multifase Offline",
+              text = if (aiState.useCloudAi) "Híbrido · Gemini + Multifase Offline" else "Motor Experto Multifase Offline",
               fontSize = 11.sp,
               color = CreamText.copy(alpha = 0.85f),
               maxLines = 1,
@@ -187,8 +187,8 @@ fun AsistenteTerapeuticoScreen(
               .clickable { showSavedDialog = true }
               .testTag("btn_ai_open_saved"),
           shape = CircleShape,
-          color = DeepNightCard,
-          border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.45f)),
+          color = Color(0xFF34205E),
+          border = BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.75f)),
         ) {
           Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -205,7 +205,7 @@ fun AsistenteTerapeuticoScreen(
               text = if (savedTreatments.isEmpty()) "Guardados" else "Guardados (${savedTreatments.size})",
               fontSize = 11.sp,
               fontWeight = FontWeight.Bold,
-              color = MoonGoldWarm,
+              color = Color.White,
               maxLines = 1,
             )
           }
@@ -678,7 +678,7 @@ fun ChatBubble(
         bottomEnd = if (isUser) 4.dp else 16.dp,
       ),
       color = if (isUser) SlateCardSurface else DeepNightCard,
-      border = BorderStroke(1.dp, if (isUser) MoonGold.copy(alpha = 0.35f) else Color(0xFF334155)),
+      border = BorderStroke(1.dp, if (isUser) MoonGold.copy(alpha = 0.3f) else Color(0xFFA78BFA).copy(alpha = 0.65f)),
       modifier = Modifier.fillMaxWidth(0.94f),
       shadowElevation = 3.dp,
     ) {
@@ -739,8 +739,8 @@ fun ChatBubble(
         Text(
           text = formattedMessage,
           fontSize = 13.5.sp,
-          lineHeight = 20.sp,
-          color = Color(0xFFF1F5F9),
+          lineHeight = 19.5.sp,
+          color = Color.White,
         )
 
         if (message.recommendedProtocol != null && message.generatedMantra != null) {
@@ -901,7 +901,7 @@ fun ChatBubble(
                 onClick = { onRequestSave(proto, mantra) },
                 modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("btn_save_ai_treatment"),
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.85f)),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
               ) {
                 Icon(
@@ -968,10 +968,10 @@ private fun formatAiMessageText(message: ChatMessage): AnnotatedString {
           end = mantraIdx + mantraLiteral.length,
           displayText = mantraLiteral,
           style = SpanStyle(
-            color = Color(0xFFFFD54F),
+            color = Color(0xFFFDE68A),
             fontWeight = FontWeight.SemiBold,
             fontStyle = FontStyle.Italic,
-            fontSize = 14.sp,
+            fontSize = 14.2.sp,
           ),
         )
       )
@@ -988,7 +988,7 @@ private fun formatAiMessageText(message: ChatMessage): AnnotatedString {
           end = endExclusive,
           displayText = match.groupValues[1],
           style = SpanStyle(
-            color = Color(0xFFFDE68A), // Champagne Gold header (clean, elegant, not harsh purple)
+            color = Color(0xFFD8B4FE), // Color morado original para encabezados y negritas
             fontWeight = FontWeight.Bold,
           ),
         )
