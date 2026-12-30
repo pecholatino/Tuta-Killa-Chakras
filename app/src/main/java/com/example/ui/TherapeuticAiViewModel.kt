@@ -41,7 +41,7 @@ data class TherapeuticAiUiState(
   val messages: List<ChatMessage> = listOf(TherapeuticAiAssistant.getInitialGreeting()),
   val isLoading: Boolean = false,
   val statusMessage: String? = null,
-  val useCloudAi: Boolean = true,
+  val useCloudAi: Boolean = false,
   val errorMessage: String? = null,
   val lastFailedQuery: String? = null,
   val usedMantras: Set<String> = emptySet(),
@@ -394,7 +394,7 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
     )
 
     val text = buildString {
-      append("He analizado tu consulta (\"$query\") con **Gemini** y diseñé un **protocolo multifase de ${safePhases.size} etapas** ($totalMin min) con modos de audio independientes.\n\n")
+      append("He analizado tu pedido: *\"$query\"* con **Gemini** y diseñé un **protocolo multifase de ${safePhases.size} etapas** ($totalMin min) con modos de audio independientes.\n\n")
       if (!safetyAlert.isNullOrBlank()) {
         append("⚠️ **Seguridad prioritaria:** $safetyAlert\n\n")
       }

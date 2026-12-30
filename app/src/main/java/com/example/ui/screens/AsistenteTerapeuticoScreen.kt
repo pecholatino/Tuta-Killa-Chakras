@@ -153,10 +153,10 @@ fun AsistenteTerapeuticoScreen(
             modifier =
               Modifier
                 .size(40.dp)
-                .background(Color(0xFF7C3AED).copy(alpha = 0.28f), CircleShape),
+                .background(Color(0xFFF59E0B).copy(alpha = 0.16f), CircleShape),
             contentAlignment = Alignment.Center,
           ) {
-            Text(text = "🤖", fontSize = 20.sp)
+            Text(text = "🧘", fontSize = 20.sp)
           }
           Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -168,7 +168,7 @@ fun AsistenteTerapeuticoScreen(
               overflow = TextOverflow.Ellipsis,
             )
             Text(
-              text = if (aiState.useCloudAi) "Híbrido · Gemini + Multifase Offline" else "Solo Motor Multifase Offline",
+              text = if (aiState.useCloudAi) "Híbrido · Gemini + Motor Experto" else "Motor Experto Multifase Offline",
               fontSize = 11.sp,
               color = CreamText.copy(alpha = 0.85f),
               maxLines = 1,
@@ -187,8 +187,8 @@ fun AsistenteTerapeuticoScreen(
               .clickable { showSavedDialog = true }
               .testTag("btn_ai_open_saved"),
           shape = CircleShape,
-          color = Color(0xFF34205E),
-          border = BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.75f)),
+          color = DeepNightCard,
+          border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.45f)),
         ) {
           Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -205,29 +205,29 @@ fun AsistenteTerapeuticoScreen(
               text = if (savedTreatments.isEmpty()) "Guardados" else "Guardados (${savedTreatments.size})",
               fontSize = 11.sp,
               fontWeight = FontWeight.Bold,
-              color = Color.White,
+              color = MoonGoldWarm,
               maxLines = 1,
             )
           }
         }
       }
 
-      // Mode selector pills (Hybrid Gemini vs Offline-only)
+      // Mode selector pills (Hybrid Gemini disabled/opaque vs IA Experta Offline)
       Row(
         modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
+        // Pestaña IA Híbrida (Gemini) desactivada momentáneamente y opaca
         Surface(
           modifier =
             Modifier
               .weight(1f)
               .minimumInteractiveComponentSize()
               .clip(RoundedCornerShape(12.dp))
-              .clickable { onToggleCloudMode(true) }
               .testTag("btn_ai_mode_cloud"),
           shape = RoundedCornerShape(12.dp),
-          color = if (aiState.useCloudAi) Color(0xFF4C1D95) else DeepNightCard,
-          border = BorderStroke(1.dp, if (aiState.useCloudAi) Color(0xFFC4B5FD) else Color.White.copy(alpha = 0.16f)),
+          color = DeepNightCard.copy(alpha = 0.40f),
+          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
         ) {
           Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -237,20 +237,21 @@ fun AsistenteTerapeuticoScreen(
             Icon(
               imageVector = Icons.Rounded.Cloud,
               contentDescription = null,
-              tint = if (aiState.useCloudAi) MoonGold else MutedLavender,
+              tint = MutedLavender.copy(alpha = 0.45f),
               modifier = Modifier.size(15.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-              text = "IA Híbrida (Gemini)",
+              text = "IA Híbrida (Pausa)",
               fontSize = 11.5.sp,
-              fontWeight = FontWeight.Bold,
-              color = if (aiState.useCloudAi) Color.White else MutedLavender,
+              fontWeight = FontWeight.Medium,
+              color = MutedLavender.copy(alpha = 0.45f),
               maxLines = 1,
             )
           }
         }
 
+        // Pestaña IA Experta Offline activa
         Surface(
           modifier =
             Modifier
@@ -260,8 +261,8 @@ fun AsistenteTerapeuticoScreen(
               .clickable { onToggleCloudMode(false) }
               .testTag("btn_ai_mode_offline"),
           shape = RoundedCornerShape(12.dp),
-          color = if (!aiState.useCloudAi) Color(0xFF0F766E).copy(alpha = 0.45f) else DeepNightCard,
-          border = BorderStroke(1.dp, if (!aiState.useCloudAi) Color(0xFF5EEAD4) else Color.White.copy(alpha = 0.16f)),
+          color = Color(0xFF0F766E).copy(alpha = 0.45f),
+          border = BorderStroke(1.5.dp, Color(0xFF5EEAD4)),
         ) {
           Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -271,15 +272,15 @@ fun AsistenteTerapeuticoScreen(
             Icon(
               imageVector = Icons.Rounded.CloudOff,
               contentDescription = null,
-              tint = if (!aiState.useCloudAi) Color(0xFF99F6E4) else MutedLavender,
+              tint = Color(0xFF99F6E4),
               modifier = Modifier.size(15.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-              text = "Solo Offline",
+              text = "IA Experta Offline",
               fontSize = 11.5.sp,
               fontWeight = FontWeight.Bold,
-              color = if (!aiState.useCloudAi) Color.White else MutedLavender,
+              color = Color.White,
               maxLines = 1,
             )
           }
@@ -677,25 +678,25 @@ fun ChatBubble(
         bottomEnd = if (isUser) 4.dp else 16.dp,
       ),
       color = if (isUser) SlateCardSurface else DeepNightCard,
-      border = BorderStroke(1.dp, if (isUser) MoonGold.copy(alpha = 0.3f) else Color(0xFFA78BFA).copy(alpha = 0.65f)),
+      border = BorderStroke(1.dp, if (isUser) MoonGold.copy(alpha = 0.35f) else Color(0xFF334155)),
       modifier = Modifier.fillMaxWidth(0.94f),
       shadowElevation = 3.dp,
     ) {
       Column(
         modifier = Modifier.padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         if (!isUser && message.source != null) {
           val isCloud = message.source == AiResponseSource.GEMINI_CLOUD
           Surface(
             shape = CircleShape,
-            color = if (isCloud) Color(0xFF4C1D95).copy(alpha = 0.7f) else Color(0xFF0F766E).copy(alpha = 0.5f),
-            border = BorderStroke(1.dp, if (isCloud) Color(0xFFC4B5FD).copy(alpha = 0.6f) else Color(0xFF5EEAD4).copy(alpha = 0.6f)),
+            color = if (isCloud) Color(0xFF4C1D95).copy(alpha = 0.5f) else Color(0xFF0F766E).copy(alpha = 0.35f),
+            border = BorderStroke(1.dp, if (isCloud) Color(0xFFC4B5FD).copy(alpha = 0.45f) else Color(0xFF5EEAD4).copy(alpha = 0.5f)),
           ) {
             Text(
               text = if (isCloud) "✨ ${message.source.badgeLabel}" else "⚡ ${message.source.badgeLabel}",
-              color = Color.White,
-              fontSize = 10.sp,
+              color = if (isCloud) Color(0xFFE9D5FF) else Color(0xFF99F6E4),
+              fontSize = 10.5.sp,
               fontWeight = FontWeight.Bold,
               modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
             )
@@ -705,8 +706,8 @@ fun ChatBubble(
         if (!message.safetyAlert.isNullOrBlank()) {
           Surface(
             shape = RoundedCornerShape(12.dp),
-            color = RecordCoral.copy(alpha = 0.2f),
-            border = BorderStroke(1.dp, RecordCoral.copy(alpha = 0.85f)),
+            color = RecordCoral.copy(alpha = 0.18f),
+            border = BorderStroke(1.dp, RecordCoral.copy(alpha = 0.75f)),
             modifier = Modifier.fillMaxWidth().testTag("ai_safety_alert_card"),
           ) {
             Row(
@@ -738,60 +739,109 @@ fun ChatBubble(
         Text(
           text = formattedMessage,
           fontSize = 13.5.sp,
-          lineHeight = 19.5.sp,
-          color = Color.White,
+          lineHeight = 20.sp,
+          color = Color(0xFFF1F5F9),
         )
 
         if (message.recommendedProtocol != null && message.generatedMantra != null) {
           val proto = message.recommendedProtocol
           val mantra = message.generatedMantra
           Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = NightIndigoBg,
-            border = BorderStroke(1.dp, MoonGold),
+            shape = RoundedCornerShape(14.dp),
+            color = Color(0xFF0F172A),
+            border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.55f)),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Column(
-              modifier = Modifier.padding(12.dp),
-              verticalArrangement = Arrangement.spacedBy(7.dp),
+              modifier = Modifier.padding(14.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-              Text(
-                text = "${proto.emoji} Tratamiento Sugerido: ${proto.title}",
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = MoonGold,
-              )
+              // Header Row
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+              ) {
+                Row(
+                  modifier = Modifier.weight(1f),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Text(text = proto.emoji, fontSize = 18.sp)
+                  Text(
+                    text = proto.title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MoonGold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+                Surface(
+                  shape = RoundedCornerShape(8.dp),
+                  color = MoonAmber.copy(alpha = 0.25f),
+                  border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.45f)),
+                ) {
+                  Text(
+                    text = "⏱ ${proto.durationMinutes} min",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFDE68A),
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                  )
+                }
+              }
 
+              // Phases breakdown
               if (proto.multiPhaseSteps.size >= 2) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                   proto.multiPhaseSteps.forEachIndexed { idx, phase ->
                     Surface(
                       shape = RoundedCornerShape(8.dp),
                       color = DeepNightCard,
-                      border = BorderStroke(1.dp, phase.lightColor.copy(alpha = 0.45f)),
+                      border = BorderStroke(1.dp, phase.lightColor.copy(alpha = 0.35f)),
                       modifier = Modifier.fillMaxWidth(),
                     ) {
                       Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                       ) {
                         Box(
-                          modifier = Modifier.size(8.dp).clip(CircleShape).background(phase.lightColor),
+                          modifier = Modifier.size(9.dp).clip(CircleShape).background(phase.lightColor),
                         )
                         Column(modifier = Modifier.weight(1f)) {
+                          Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                          ) {
+                            Text(
+                              text = "${idx + 1}. ${phase.phaseTitle}",
+                              color = MoonGoldWarm,
+                              fontSize = 11.5.sp,
+                              fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                              text = "${phase.durationMinutes} min",
+                              color = Color(0xFFFDE68A),
+                              fontSize = 11.sp,
+                              fontWeight = FontWeight.Medium,
+                            )
+                          }
                           Text(
-                            text = "${idx + 1}. ${phase.phaseTitle} · ${phase.durationMinutes} min",
-                            color = MoonGoldWarm,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                          )
-                          Text(
-                            text = phase.soundSpecLabel(),
-                            color = Color.White,
+                            text = "${phase.soundSpecLabel()} · Luz ${phase.lightColorName}",
+                            color = Color(0xFFE2E8F0),
                             fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.Normal,
                           )
+                          if (phase.purpose.isNotBlank()) {
+                            Text(
+                              text = phase.purpose,
+                              color = MutedLavender,
+                              fontSize = 10.sp,
+                              lineHeight = 13.5.sp,
+                            )
+                          }
                         }
                       }
                     }
@@ -799,21 +849,41 @@ fun ChatBubble(
                 }
               }
 
-              Text(
-                text = "✨ Continúa para revisar el resumen, grabar tu voz o enviarlo por QR",
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = CreamText.copy(alpha = 0.85f),
-              )
+              // Mantra banner
+              Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = NightIndigoBg,
+                border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth(),
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Text(text = "✨", fontSize = 13.sp)
+                  Text(
+                    text = "“$mantra”",
+                    color = Color(0xFFFDE68A),
+                    fontSize = 11.5.sp,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 15.sp,
+                    modifier = Modifier.weight(1f),
+                  )
+                }
+              }
+
+              // Buttons
               Button(
                 onClick = { onLoadProtocol(proto, mantra) },
                 modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("btn_load_ai_treatment"),
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MoonGold),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
               ) {
                 Text(
-                  text = "Siguiente · Configurar tratamiento",
+                  text = "Siguiente · Configurar sesión (${proto.durationMinutes} min)",
                   fontSize = 12.5.sp,
                   fontWeight = FontWeight.Black,
                   color = NightIndigoBg,
@@ -826,11 +896,12 @@ fun ChatBubble(
                   modifier = Modifier.size(18.dp),
                 )
               }
+
               OutlinedButton(
                 onClick = { onRequestSave(proto, mantra) },
                 modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("btn_save_ai_treatment"),
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.85f)),
+                border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.45f)),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
               ) {
                 Icon(
@@ -866,7 +937,8 @@ private fun formatAiMessageText(message: ChatMessage): AnnotatedString {
   if (message.sender == MessageSender.USER) return AnnotatedString(message.text)
 
   val raw = message.text
-  val queryPattern = Regex("""\("([^"]+)"\)""")
+  // Highlights the query/request between *"xxxx"* or *“xxxx”* or ("xxxx") in bright yellow
+  val queryPattern = Regex("""\*["“]?([^"”*]+)["”]?\*|\*\"([^\"]+)\"\*|\("([^"]+)"\)""")
   val mantraLiteral = message.generatedMantra?.trim()?.takeIf { it.isNotEmpty() }?.let { "\"$it\"" }
   val boldPattern = Regex("""\*\*([^*]+)\*\*""")
 
@@ -879,9 +951,9 @@ private fun formatAiMessageText(message: ChatMessage): AnnotatedString {
         end = match.range.last + 1,
         displayText = match.value,
         style = SpanStyle(
-          color = Color(0xFF7CE8DF),
-          fontWeight = FontWeight.SemiBold,
-          fontStyle = FontStyle.Italic,
+          color = Color(0xFFFFD54F), // Bright Warm Yellow for *"xxxx"* request
+          fontWeight = FontWeight.Bold,
+          fontSize = 13.8.sp,
         ),
       )
     )
@@ -896,10 +968,10 @@ private fun formatAiMessageText(message: ChatMessage): AnnotatedString {
           end = mantraIdx + mantraLiteral.length,
           displayText = mantraLiteral,
           style = SpanStyle(
-            color = Color(0xFFFDE68A),
+            color = Color(0xFFFFD54F),
             fontWeight = FontWeight.SemiBold,
             fontStyle = FontStyle.Italic,
-            fontSize = 14.2.sp,
+            fontSize = 14.sp,
           ),
         )
       )
@@ -916,7 +988,7 @@ private fun formatAiMessageText(message: ChatMessage): AnnotatedString {
           end = endExclusive,
           displayText = match.groupValues[1],
           style = SpanStyle(
-            color = Color(0xFFD8B4FE),
+            color = Color(0xFFFDE68A), // Champagne Gold header (clean, elegant, not harsh purple)
             fontWeight = FontWeight.Bold,
           ),
         )

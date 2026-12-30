@@ -354,14 +354,25 @@ fun ProtocolSessionScreen(
             }
 
             TutaSectionCard(title = "⏱ Duración de la sesión") {
+              val suggestedDuration = remember(config.protocolId) { config.durationMinutes }
+              val durationOptions = remember(config.protocolId, config.durationMinutes) {
+                val base = SolfeggioCatalog.durationOptionsMinutes
+                if (suggestedDuration > 0 && suggestedDuration !in base) {
+                  (base + suggestedDuration).sorted()
+                } else {
+                  base
+                }
+              }
               FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
               ) {
-                SolfeggioCatalog.durationOptionsMinutes.forEach { min ->
+                durationOptions.forEach { min ->
+                  val isSelected = config.durationMinutes == min
+                  val isInitialSuggested = min == suggestedDuration
                   TutaOptionPill(
-                    label = "$min min",
-                    selected = config.durationMinutes == min,
+                    label = if (isInitialSuggested) "$min min (sugerido)" else "$min min",
+                    selected = isSelected,
                     flashProgress = flashProgress,
                     testTag = "chip_protocol_dur_$min",
                     onClick = { onDurationChange(min) },

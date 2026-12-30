@@ -5,7 +5,7 @@ import kotlin.math.abs
 
 enum class AiResponseSource(val badgeLabel: String) {
   GEMINI_CLOUD("Gemini · Multifase"),
-  OFFLINE_ENGINE("IA Clínica Offline · Tuta Killa"),
+  OFFLINE_ENGINE("IA Experta Offline · Tuta Killa"),
 }
 
 data class ChatMessage(
@@ -78,19 +78,19 @@ object TherapeuticAiAssistant {
       id = "greeting_0",
       sender = MessageSender.AI_EXPERT,
       text = """
-        Hola. Soy tu **Asistente Terapéutico IA** de Tuta Killa Chakras, equipado con un **motor neuroacústico y naturopático avanzado integrado en tu teléfono**.
+        Bienvenido a tu espacio terapéutico Tuta Killa.
 
-        Puedo diseñar planes específicos para:
-        • **Insomnio y sueño profundo** (conciliación, desvelo de madrugada, pesadillas).
-        • **Estrés, ansiedad y calma vagal** (agitación, rumiación, crisis de agobio).
-        • **Dolores y somatizaciones** (migraña, bruxismo, cuello, espalda, lumbago).
-        • **Digestión y plexo solar** (gastritis nerviosa, nudo estomacal, colon irritable).
-        • **Emociones y corazón** (duelo, tristeza, perdón, autoestima, apego).
-        • **Enfoque y mente** (estudio, memoria, TDAH, niebla mental, creatividad).
-        • **Energía y vitalidad** (fatiga adrenal, recarga matinal, convalecencia).
-        • **Chakras, Solfeggio y Prosperidad** (enraizamiento, abundancia, Samay andino).
+        Estoy preparado con un **motor naturopático y psicoacústico avanzado** en tu dispositivo para diseñar sesiones personalizadas según tus necesidades de hoy:
 
-        Cuéntame con detalle qué sientes hoy y diseñaré tu **protocolo multifase de 4 etapas independientes** con frecuencias armónicas exactas y un mantra exclusivo.
+        • **Sueño y Descanso:** Insomnio, desvelo nocturno, bruxismo.
+        • **Serenidad:** Alivio de estrés, sobrecarga, calma vagal.
+        • **Alivio Físico:** Tensión en cuello, espalda, cefaleas tensionales.
+        • **Bienestar Digestivo:** Nudos de estómago, digestión emocional.
+        • **Paz Interior:** Procesos de duelo, desánimo, perdón y autoestima.
+        • **Claridad Mental:** Enfoque para estudio, disipación de niebla mental.
+        • **Energía y Armonía:** Recarga vital, equilibrio de chakras y Samay andino.
+
+        Cuéntame cómo te sientes o qué deseas trabajar hoy. Crearé para ti un **tratamiento secuencial de 4 fases** con sus frecuencias y un mantra dedicado.
       """.trimIndent(),
       source = AiResponseSource.OFFLINE_ENGINE,
     )
@@ -994,38 +994,27 @@ object TherapeuticAiAssistant {
   ): String {
     val totalMin = phases.sumOf { it.durationMinutes }
     return buildString {
-      append("He analizado con precisión tu consulta: *\"$query\"*.\n\n")
+      append("He analizado con atención tu pedido: *\"$query\"*.\n\n")
 
       if (!safetyAlert.isNullOrBlank()) {
-        append("⚠️ **Triaje y Seguridad:** $safetyAlert\n\n")
+        append("⚠️ **Aviso de Cuidado y Seguridad:**\n$safetyAlert\n\n")
       }
 
-      append("🌿 **Diagnóstico Psicoacústico y Criterio:**\n")
+      append("🌿 **Criterio Psicoacústico y Enfoque:**\n")
       append("${domain.rationale}\n\n")
 
-      append("✨ **${protocol.emoji} ${protocol.title}** ($totalMin minutos)\n")
-      append("• **Beneficio Clave:** ${protocol.benefits}\n")
-      append("• **Momento sugerido:** ${if (isNocturnal) "Sesión nocturna antes de dormir o acostado." else if (isDiurnal) "Sesión diurna en postura erguida." else "Sesión en ambiente silencioso y cómodo."}\n\n")
+      append("✨ **Beneficio Clave:**\n")
+      append("${protocol.benefits}\n\n")
 
-      append("🎼 **Estructura de las 4 Fases Independientes:**\n")
-      phases.forEachIndexed { idx, p ->
-        val modeDesc = when (p.soundMode) {
-          SoundMode.PURE_TONE -> "Tono Puro"
-          SoundMode.BINAURAL -> "Binaural (Pulso ${formatHz(p.beatHz)} Hz)"
-          SoundMode.EIGHT_D -> "Órbita 8D Espacial (${p.orbitSpeed.label})"
-        }
-        append("${idx + 1}. **${p.phaseTitle}** (${p.durationMinutes} min): **${formatHz(p.carrierHz)} Hz** · $modeDesc · Luz ${p.lightColorName}\n")
-        append("   ↳ *Objetivo:* ${p.purpose}\n")
-        append("   ↳ *Respiración:* ${p.breathGuide}\n")
-      }
+      append("🌙 **Momento y Postura Recomendada:**\n")
+      append(if (isNocturnal) "Sesión nocturna antes de dormir o acostado en reposo." else if (isDiurnal) "Sesión diurna en postura cómoda con columna erguida." else "Sesión en un espacio tranquilo y libre de interrupciones.")
+      append("\n\n")
 
-      append("\n💎 **Mantra de Conexión Personalizado:**\n")
-      append("\"$mantra\"\n\n")
-
-      append("💡 **Guía del Terapeuta:**\n")
+      append("💡 **Guía de Práctica:**\n")
       append("${domain.guide}\n\n")
 
-      append("Pulsa **Siguiente · Configurar tratamiento** para revisar las 4 fases en pantalla completa, grabar tu afirmación de voz o exportar la prescripción en código QR.")
+      append("💎 **Afirmación / Mantra Guía:**\n")
+      append("\"$mantra\"")
     }
   }
 }
