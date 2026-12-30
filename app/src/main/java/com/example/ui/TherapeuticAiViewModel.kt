@@ -281,32 +281,19 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        if (isNoNetworkError(e) || isAppCheckOrAuthError(e)) {
-          Log.w(TAG, "Cloud AI unavailable due to network or App Check; routing seamlessly to offline multi-phase engine", e)
-          val offlineMsg = TherapeuticAiAssistant.processUserQuery(query, _uiState.value.usedMantras)
-          val reason = if (isAppCheckOrAuthError(e)) "App Check / attestación remota no disponible en entorno local" else "Sin conexión"
-          val noteMsg = offlineMsg.copy(
-            text = "$reason — generé tu protocolo con el **motor multifase offline**.\n\n${offlineMsg.text}",
+        Log.e(TAG, "Firebase AI generation failed", e)
+        val errorDesc = when {
+          isAppCheckOrAuthError(e) -> "Error de Firebase App Check (token inválido o attestation fallida). Activa el motor offline manualmente si prefieres trabajar sin conexión."
+          isNoNetworkError(e) -> "No hay conexión a internet. Verifica tu red o activa el motor offline."
+          else -> e.localizedMessage ?: "No se pudo completar la consulta con Gemini."
+        }
+        _uiState.update {
+          it.copy(
+            isLoading = false,
+            statusMessage = null,
+            errorMessage = errorDesc,
+            lastFailedQuery = query,
           )
-          _uiState.update { st ->
-            st.copy(
-              messages = st.messages + noteMsg,
-              isLoading = false,
-              statusMessage = null,
-              errorMessage = null,
-              usedMantras = noteMsg.generatedMantra?.let { st.usedMantras + it } ?: st.usedMantras,
-            )
-          }
-        } else {
-          Log.e(TAG, "Firebase AI generation failed", e)
-          _uiState.update {
-            it.copy(
-              isLoading = false,
-              statusMessage = null,
-              errorMessage = e.localizedMessage ?: "No se pudo completar la consulta con Gemini.",
-              lastFailedQuery = query,
-            )
-          }
         }
       }
     }
