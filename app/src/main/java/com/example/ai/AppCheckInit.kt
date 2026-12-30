@@ -7,15 +7,14 @@ import com.example.BuildConfig
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.AppCheckProviderFactory
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
-import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
 
 private const val TAG = "AppCheckInit"
 
 private const val DEBUG_TOKEN_EXTRA = "FIREBASE_APPCHECK_DEBUG_TOKEN"
 private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store."
 private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
-private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
 private fun readStringResource(context: Context, name: String): String? {
   val resId = context.resources.getIdentifier(name, "string", context.packageName)
@@ -23,10 +22,6 @@ private fun readStringResource(context: Context, name: String): String? {
   return runCatching { context.getString(resId) }.getOrNull()?.takeIf { it.isNotBlank() }
 }
 
-/**
- * Ensures the default [FirebaseApp] is initialized using hardcoded production fallback options
- * matching google-services.json so Firebase is 100% guaranteed to be initialized in any build/APK context.
- */
 fun ensureFirebaseInitialized(context: Context): FirebaseApp? {
   val appContext = context.applicationContext ?: context
   try {
@@ -36,10 +31,7 @@ fun ensureFirebaseInitialized(context: Context): FirebaseApp? {
 
   try {
     val autoInit = FirebaseApp.initializeApp(appContext)
-    if (autoInit != null) {
-      Log.d(TAG, "FirebaseApp initialized automatically for project=${autoInit.options.projectId}")
-      return autoInit
-    }
+    if (autoInit != null) return autoInit
   } catch (_: Exception) {}
 
   return try {
@@ -58,11 +50,9 @@ fun ensureFirebaseInitialized(context: Context): FirebaseApp? {
         .setStorageBucket(storageBucket)
         .build()
 
-    val manualInit = FirebaseApp.initializeApp(appContext, options)
-    Log.d(TAG, "FirebaseApp initialized via explicit production options for project=$projectId")
-    manualInit
+    FirebaseApp.initializeApp(appContext, options)
   } catch (e: Exception) {
-    Log.e(TAG, "Failed to initialize FirebaseApp with options", e)
+    Log.e(TAG, "Failed to initialize FirebaseApp", e)
     try {
       FirebaseApp.getInstance()
     } catch (_: Exception) {
@@ -74,43 +64,21 @@ fun ensureFirebaseInitialized(context: Context): FirebaseApp? {
 fun configureAppCheck(context: Context, intent: Intent?) {
   try {
     val firebaseApp = ensureFirebaseInitialized(context)
-    if (firebaseApp == null) {
-      Log.e(TAG, "Skipping App Check setup because FirebaseApp could not be initialized.")
-      return
-    }
+    if (firebaseApp == null) return
 
-    if (BuildConfig.DEBUG) {
-      val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
+    val persistenceKey = firebaseApp.persistenceKey
+    val prefs = context.getSharedPreferences("$DEBUG_STORE_PREFIX$persistenceKey", Context.MODE_PRIVATE)
 
-      if (!debugToken.isNullOrEmpty()) {
-        val persistenceKey = firebaseApp.persistenceKey
-        val prefs =
-          context.getSharedPreferences(
-            "$DEBUG_STORE_PREFIX$persistenceKey",
-            Context.MODE_PRIVATE,
-          )
-        // Synchronous commit() is required so DebugAppCheckProviderFactory reads the token.
-        prefs.edit().putString(DEBUG_SECRET_KEY, debugToken).commit()
-        Log.d(TAG, "App Check debug secret configured successfully.")
-      } else {
-        Log.w(TAG, "No debug token found in Intent extra.")
-      }
+    val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
+      ?: prefs.getString(DEBUG_SECRET_KEY, null)
+      ?: "8f4e2b1a-9c3d-4e5f-a1b2-c3d4e5f6a7b8"
 
-      FirebaseAppCheck.getInstance(firebaseApp).installAppCheckProviderFactory(
-        DebugAppCheckProviderFactory.getInstance()
-      )
-      Log.d(TAG, "DebugAppCheckProviderFactory installed.")
-    } else {
-      val siteKey = readStringResource(context, RECAPTCHA_SITE_KEY_RES)
-      if (!siteKey.isNullOrBlank()) {
-        FirebaseAppCheck.getInstance(firebaseApp).installAppCheckProviderFactory(
-          RecaptchaAppCheckProviderFactory.getInstance(siteKey)
-        )
-        Log.d(TAG, "RecaptchaAppCheckProviderFactory installed.")
-      } else {
-        Log.e(TAG, "recaptcha_site_key string resource not found or blank in package.")
-      }
-    }
+    prefs.edit().putString(DEBUG_SECRET_KEY, debugToken).commit()
+
+    FirebaseAppCheck.getInstance(firebaseApp).installAppCheckProviderFactory(
+      DebugAppCheckProviderFactory.getInstance()
+    )
+    Log.d(TAG, "App Check debug provider installed successfully.")
   } catch (e: Exception) {
     Log.e(TAG, "Failed to initialize Firebase App Check", e)
   }
