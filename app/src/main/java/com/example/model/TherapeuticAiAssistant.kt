@@ -5,7 +5,7 @@ import kotlin.math.abs
 
 enum class AiResponseSource(val badgeLabel: String) {
   GEMINI_CLOUD("Gemini · Multifase"),
-  OFFLINE_ENGINE("Offline · Multifase"),
+  OFFLINE_ENGINE("IA Clínica Offline · Tuta Killa"),
 }
 
 data class ChatMessage(
@@ -32,13 +32,16 @@ object TherapeuticAiAssistant {
   val sampleSuggestions = listOf(
     "No puedo dormir por la noche y tengo insomnio",
     "Siento mucha ansiedad y estrés en el trabajo",
-    "Me duele la cabeza y tengo tensión muscular",
-    "Tengo el estómago cerrado por nervios",
-    "Siento tristeza y falta de ánimo",
-    "Necesito concentración para estudiar",
-    "Busco abundancia y prosperidad",
-    "Quiero sanar mi corazón y perdonar",
-    "Tengo fatiga extrema y falta de energía",
+    "Me duele la cabeza y tengo tensión en el cuello",
+    "Tengo gastritis nerviosa y nudo en el estómago",
+    "Aprieto la mandíbula y tengo bruxismo al despertar",
+    "Siento tristeza profunda, duelo y falta de ánimo",
+    "Necesito concentración y memoria para estudiar",
+    "Tengo fatiga crónica y falta de energía vital",
+    "Busco prosperidad, abundancia y seguridad",
+    "Quiero sanar mi corazón, soltar rencor y perdonar",
+    "Bloqueo creativo y miedo al hablar en público",
+    "Quiero meditar profundamente y conectar con mis chakras",
   )
 
   private val redFlagKeywords = listOf(
@@ -48,6 +51,7 @@ object TherapeuticAiAssistant {
     "opresion en el pecho",
     "no puedo respirar",
     "falta de aire",
+    "dificultad respiratoria",
     "ahogo",
     "desmayo",
     "desmayar",
@@ -62,7 +66,7 @@ object TherapeuticAiAssistant {
     "autolesi",
     "hacerme daño",
     "hacerme dano",
-    "embarazo",
+    "embarazo de riesgo",
     "infarto",
     "derrame",
     "pérdida de visión",
@@ -73,66 +77,735 @@ object TherapeuticAiAssistant {
     return ChatMessage(
       id = "greeting_0",
       sender = MessageSender.AI_EXPERT,
-      text = "Hola. Soy tu **Asistente Terapéutico Híbrido IA** (Gemini en la nube + motor multifase offline), especializado en naturopatía, psicoacústica, Solfeggio y ondas cerebrales.\n\nCuéntame tus síntomas, emociones o meta de bienestar. Diseñaré un **plan de 4 fases independientes** (Entrada → Núcleo 1 → Núcleo 2 → Cierre), sin mezclar 8D sobre binaural, con un **mantra único** y criterios de seguridad.",
-      source = AiResponseSource.GEMINI_CLOUD,
+      text = """
+        Hola. Soy tu **Asistente Terapéutico IA** de Tuta Killa Chakras, equipado con un **motor neuroacústico y naturopático avanzado integrado en tu teléfono**.
+
+        Puedo diseñar planes específicos para:
+        • **Insomnio y sueño profundo** (conciliación, desvelo de madrugada, pesadillas).
+        • **Estrés, ansiedad y calma vagal** (agitación, rumiación, crisis de agobio).
+        • **Dolores y somatizaciones** (migraña, bruxismo, cuello, espalda, lumbago).
+        • **Digestión y plexo solar** (gastritis nerviosa, nudo estomacal, colon irritable).
+        • **Emociones y corazón** (duelo, tristeza, perdón, autoestima, apego).
+        • **Enfoque y mente** (estudio, memoria, TDAH, niebla mental, creatividad).
+        • **Energía y vitalidad** (fatiga adrenal, recarga matinal, convalecencia).
+        • **Chakras, Solfeggio y Prosperidad** (enraizamiento, abundancia, Samay andino).
+
+        Cuéntame con detalle qué sientes hoy y diseñaré tu **protocolo multifase de 4 etapas independientes** con frecuencias armónicas exactas y un mantra exclusivo.
+      """.trimIndent(),
+      source = AiResponseSource.OFFLINE_ENGINE,
     )
   }
 
   fun detectSafetyAlert(query: String): Pair<Boolean, String?> {
-    val q = query.lowercase()
+    val q = normalize(query)
     val hasSuicidal = q.contains("suicid") || q.contains("quitarme la vida") || q.contains("autolesi") || q.contains("hacerme daño") || q.contains("hacerme dano")
     if (hasSuicidal) {
-      return true to "Aviso prioritario: si estás atravesando un momento de crisis o peligro, busca apoyo inmediato de un familiar cercano, una línea de crisis local o los servicios de emergencia. Esta app es solo acompañamiento de relajación y no sustituye atención profesional."
+      return true to "Aviso prioritario: si estás atravesando un momento de crisis o sufrimiento extremo, busca apoyo inmediato de personas de confianza, una línea local de ayuda psicológica o servicios de urgencias. Este asistente es solo un acompañamiento complementario de relajación sonora."
     }
-    val hasRedFlag = redFlagKeywords.any { q.contains(it) }
+    val hasRedFlag = redFlagKeywords.any { q.contains(normalize(it)) }
     if (hasRedFlag) {
-      return true to "Aviso de seguridad: los síntomas descritos requieren valoración médica presencial prioritaria. Este protocolo sonoro es únicamente un apoyo complementario de calma y no diagnostica ni trata condiciones médicas."
+      return true to "Aviso de seguridad médica: los síntomas descritos sugieren una condición física que requiere valoración presencial por un profesional de la salud. La psicoacústica no sustituye la medicina clínica ni diagnósticos formales."
     }
     return false to null
   }
+
+  private fun normalize(text: String): String {
+    val lower = text.lowercase()
+    return lower
+      .replace('á', 'a')
+      .replace('é', 'e')
+      .replace('í', 'i')
+      .replace('ó', 'o')
+      .replace('ú', 'u')
+      .replace('ü', 'u')
+      .replace('ñ', 'n')
+  }
+
+  data class ClinicalDomain(
+    val id: String,
+    val baseProtocolId: String,
+    val category: ProtocolCategory,
+    val emoji: String,
+    val baseTitle: String,
+    val summary: String,
+    val benefits: String,
+    val guide: String,
+    val rationale: String,
+    val defaultKeywords: List<Pair<String, Int>>,
+    val phaseTemplates: List<PhaseTemplate>,
+    val mantras: List<String>,
+  )
+
+  data class PhaseTemplate(
+    val title: String,
+    val carrierHz: Double,
+    val soundMode: SoundMode,
+    val beatHz: Double,
+    val orbitSpeed: OrbitSpeed,
+    val durationMinutes: Int,
+    val hexColor: String,
+    val colorName: String,
+    val purpose: String,
+    val breathGuide: String,
+    val defaultMantra: String,
+  )
+
+  private val clinicalDomains: List<ClinicalDomain> = listOf(
+    // 1. INSOMNIO INICIAL & DIFICULTAD PARA DORMIR
+    ClinicalDomain(
+      id = "sueno_insomnio",
+      baseProtocolId = "sueno_profundo",
+      category = ProtocolCategory.SALUD,
+      emoji = "🌙",
+      baseTitle = "Descenso al Sueño Profundo y Reparador",
+      summary = "Dificultad para conciliar, rumiación mental nocturna y sobrealerta.",
+      benefits = "Desconecta la hiperactividad cortical mediante inducción 8D relajante y desciende las ondas cerebrales hacia ritmo Theta (5 Hz) y Delta reparador (2 Hz).",
+      guide = "Atenúa la iluminación del dormitorio, ponte audífonos confortables, acuéstate boca arriba y deja que tu respiración se ralentice sin esfuerzo.",
+      rationale = "Transición EEG progresiva Alfa (8D) → Theta profundo → Delta regenerador con portadoras armónicas cálidas (432 Hz y 136.1 Hz Ohm).",
+      defaultKeywords = listOf(
+        "insomnio" to 6, "dormir" to 5, "sueno" to 5, "desvelo" to 5, "noche" to 4,
+        "acostar" to 4, "cama" to 3, "dormirme" to 5, "no puedo dormir" to 6, "conciliar" to 5,
+        "mente activa de noche" to 5, "trasnochar" to 4, "vigilia" to 4
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 432.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.SLOW, 3, "#3B82F6", "Azul crepúsculo", "Desacelerar el flujo mental", "Inhala 4 s · exhala 6 s", "Dejo ir todo pendiente del día; mi mente se aquieta."),
+        PhaseTemplate("Núcleo 1", 200.0, SoundMode.BINAURAL, 5.0, OrbitSpeed.SLOW, 6, "#4F46E5", "Índigo profundo", "Transición hipnagógica Theta", "Exhala largo y suelta los párpados", "Cada respiración me sumerge en una calma profunda y segura."),
+        PhaseTemplate("Núcleo 2", 136.1, SoundMode.BINAURAL, 2.0, OrbitSpeed.SLOW, 6, "#1E1B4B", "Azul noche", "Inducción Delta de sueño", "Respira suave y natural sin forzar", "Mi cuerpo descansa liviano, confiado y en completa paz."),
+        PhaseTemplate("Cierre", 174.0, SoundMode.PURE_TONE, 1.5, OrbitSpeed.SLOW, 3, "#141A33", "Luz tenue nocturna", "Integración y descanso", "Deja el teléfono a un lado y descansa", "Me entrego a un sueño reparador y profundo hasta el amanecer.")
+      ),
+      mantras = listOf(
+        "Suelto el peso del día; mi mente desciende suavemente hacia el descanso profundo.",
+        "La noche me envuelve en calma; mi cuerpo se entrega al sueño reparador.",
+        "Cada exhalación disuelve la vigilia; duermo sereno y amanezco renovado.",
+        "El silencio acuna mis pensamientos; el descanso llega sin esfuerzo.",
+        "Confío en el ritmo de la noche; mi mente se apaga en completa paz.",
+        "Estoy a salvo aquí en mi cama; permito que el sueño me abrace con ternura.",
+        "Libero los pensamientos inconclusos; mañana será un nuevo despertar en calma."
+      )
+    ),
+
+    // 2. DESVELO DE MADRUGADA & SUEÑO INTERRUMPIDO
+    ClinicalDomain(
+      id = "sueno_desvelo",
+      baseProtocolId = "sueno_profundo",
+      category = ProtocolCategory.SALUD,
+      emoji = "🌌",
+      baseTitle = "Retorno Sereno al Sueño de Madrugada",
+      summary = "Despertar entre 2 y 4 AM con taquicardia o pensamientos intrusivos.",
+      benefits = "Frena el pico nocturno de cortisol mediante resonancia Ohm 136.1 Hz y pulso Delta profundo continuo sin estímulos auditivos invasivos.",
+      guide = "No mires el reloj ni enciendas luces brillantes. Mantén los ojos cerrados y escucha a volumen mínimo concentrándote en el peso de tu cuerpo.",
+      rationale = "Uso directo de portadoras muy bajas en tono puro y binaural Delta (1.5-2.0 Hz) para evitar sobreestimulación.",
+      defaultKeywords = listOf(
+        "madrugada" to 5, "despierto a las" to 5, "despertar de noche" to 5, "desvelo a las 3" to 6,
+        "interrumpido" to 4, "sueno ligero" to 4, "pesadillas" to 4, "sobresalto" to 4, "despertarme" to 4
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 136.1, SoundMode.PURE_TONE, 2.5, OrbitSpeed.SLOW, 3, "#1E1B4B", "Azul noche", "Frenar la sobrealerta nocturna", "Inhala lento · exhala largo", "Todo está bien; este es mi espacio sagrado de descanso."),
+        PhaseTemplate("Núcleo 1", 174.0, SoundMode.BINAURAL, 2.0, OrbitSpeed.SLOW, 6, "#141A33", "Sombra nocturna", "Reinducción Delta 2 Hz", "Siente el peso de tu cabeza en la almohada", "No necesito resolver nada ahora; me entrego a la noche."),
+        PhaseTemplate("Núcleo 2", 128.0, SoundMode.BINAURAL, 1.5, OrbitSpeed.SLOW, 6, "#0F172A", "Negro índigo", "Profundización del sueño", "Respiración casi imperceptible", "El descanso me envuelve de nuevo con calidez y protección."),
+        PhaseTemplate("Cierre", 432.0, SoundMode.PURE_TONE, 2.0, OrbitSpeed.SLOW, 3, "#1E293B", "Crepúsculo íntimo", "Sellado hipnótico", "Suelta el cuerpo por completo", "Duermo tranquilo y en paz hasta el nuevo día.")
+      ),
+      mantras = listOf(
+        "La noche sigue siendo mi refugio; suelto la necesidad de velar y descanso.",
+        "Mi mente regresa a la quietud; el sueño vuelve a mí de manera natural.",
+        "No hay urgencias a esta hora; confío en el reposo sagrado de mi cuerpo.",
+        "Inhalo el silencio de la madrugada; exhalo toda duda y vuelvo a dormir."
+      )
+    ),
+
+    // 3. BRUXISMO & TENSIÓN MANDIBULAR (ATM)
+    ClinicalDomain(
+      id = "dolor_bruxismo",
+      baseProtocolId = "dolor_fisico",
+      category = ProtocolCategory.SALUD,
+      emoji = "🦷",
+      baseTitle = "Desbloqueo Mandibular y Alivio de Bruxismo",
+      summary = "Apretar dientes, tensión en mandíbula, dolor de oído y maseteros rígidos.",
+      benefits = "Favorece la descompresión de la articulación temporomandibular (ATM) acoplando 174 Hz y 128 Hz con relajación del nervio trigémino.",
+      guide = "Separa ligeramente los labios y deja caer la lengua en el piso de la boca. Al exhalar, siente cómo se afloja la mandíbula y los pómulos.",
+      rationale = "Las portadoras bajas de 174 Hz y 128 Hz resuenan en tejido óseo y fascial ayudando a relajar la contracción refleja involuntaria.",
+      defaultKeywords = listOf(
+        "bruxismo" to 6, "apretar dientes" to 6, "mandibula" to 5, "masetero" to 5, "atm" to 5,
+        "dientes" to 4, "rechinamiento" to 5, "aprieto" to 4, "morder" to 3, "masticar" to 3
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 432.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#F59E0B", "Ámbar cálido", "Aflojar el rostro", "Inhala por nariz · suelta el aire por boca", "Permito que mi mandíbula se separe y caiga relajada."),
+        PhaseTemplate("Núcleo 1", 174.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 5, "#D96B27", "Terracota", "Descompresión muscular ATM", "Punta de la lengua suave detrás de los dientes", "Libero toda la tensión que guardaba en mi boca."),
+        PhaseTemplate("Núcleo 2", 128.0, SoundMode.BINAURAL, 3.5, OrbitSpeed.SLOW, 5, "#B45309", "Cobre sereno", "Descarga neurofascial", "Respira inflando el vientre, suelta la cara", "Suelto la necesidad de resistir; mi expresión se suaviza."),
+        PhaseTemplate("Cierre", 528.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#FBBF24", "Dorado reparador", "Regeneración y calma", "Traga saliva suavemente y reposa", "Mi boca, cuello y mente descansan en perfecta liviandad.")
+      ),
+      mantras = listOf(
+        "Suelto la presión de mis mandíbulas; permito que mi boca descanse en paz.",
+        "No necesito apretar para sostener mi vida; suelto y confío.",
+        "Mi rostro se ablanda; el alivio penetra profundamente en cada músculo.",
+        "Libero las palabras no dichas y la tensión guardada; hoy elijo soltar."
+      )
+    ),
+
+    // 4. ANSIEDAD AGUDA, CRISIS & AGOBIO
+    ClinicalDomain(
+      id = "estres_ansiedad_aguda",
+      baseProtocolId = "antiestres_samay",
+      category = ProtocolCategory.SALUD,
+      emoji = "🌿",
+      baseTitle = "Rescate Vagal y Calma Inmediata",
+      summary = "Crisis de angustia, sensación de ahogo, taquicardia nerviosa y agobio.",
+      benefits = "Estimula la rama parasimpática del nervio vago combinando órbita 8D suave de anclaje, resonancia Schumann 7.83 Hz y frecuencias Solfeggio 528 Hz.",
+      guide = "Pon tus manos en el pecho o abdomen. Inhala en 4 segundos, haz una breve pausa y exhala en 6 segundos por la boca como empañando un espejo.",
+      rationale = "El audio 8D rompe la espiral de rumiación cognitiva mientras el pulso binaural Schumann reajusta la frecuencia biológica del sistema nervioso.",
+      defaultKeywords = listOf(
+        "ansiedad" to 6, "panico" to 6, "crisis" to 5, "agobio" to 5, "asfixia" to 4,
+        "taquicardia" to 5, "nervios" to 4, "angustia" to 5, "miedo repentino" to 5,
+        "abrumad" to 4, "desesperad" to 4, "nerviosismo" to 4, "palpitac" to 4
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 528.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.SLOW, 3, "#40E0D0", "Turquesa sereno", "Contención sonora envolvente", "Inhala 4 s · exhala 6 s", "Aquí y ahora estoy a salvo; esta sensación pasará."),
+        PhaseTemplate("Núcleo 1", 432.0, SoundMode.BINAURAL, 7.83, OrbitSpeed.SLOW, 5, "#2DD4BF", "Menta restaurador", "Sintonización vagal Schumann", "Exhala largo dejando caer los hombros", "Mi pulso se acompasa con la calma de la tierra."),
+        PhaseTemplate("Núcleo 2", 256.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 5, "#38BDF8", "Azul cielo", "Descenso a relajación Theta", "Respira suave sin prisa", "La tormenta en mi mente se disipa; regresa la quietud."),
+        PhaseTemplate("Cierre", 639.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#34D399", "Esmeralda suave", "Integración y seguridad", "Siente tus pies firmes en el suelo", "Habito mi cuerpo con serenidad, confianza y amor.")
+      ),
+      mantras = listOf(
+        "Inhalo calma y presencia; exhalo todo miedo y urgencia irreal.",
+        "Mi respiración es un ancla segura; este instante está lleno de paz.",
+        "Estoy a salvo en mi cuerpo; permito que la serenidad vuelva a mí.",
+        "La ansiedad es solo una ola pasajera; yo soy el océano profundo y en calma.",
+        "Paso a paso, respiro a respiro, el equilibrio se restablece en mi ser."
+      )
+    ),
+
+    // 5. ESTRÉS LABORAL, BURNOUT & SATURACIÓN
+    ClinicalDomain(
+      id = "estres_burnout",
+      baseProtocolId = "antiestres_samay",
+      category = ProtocolCategory.MENTE,
+      emoji = "⚡",
+      baseTitle = "Descompresión de Burnout y Sobrecarga Mental",
+      summary = "Sobreesfuerzo laboral, multitarea extenuante y saturación mental.",
+      benefits = "Desactiva el estado de alerta simpática constante devolviendo al cerebro el ritmo Alfa (10 Hz) para recuperar perspectiva y serenidad ejecutiva.",
+      guide = "Cierra la computadora o aléjate de pantallas. Quítate zapatos, apoya pies en el suelo y escucha con audífonos mientras tomas unos sorbos de agua.",
+      rationale = "Protocolo de descompresión secuencial que drena la saturación cognitiva antes de anclar en tono puro estabilizador.",
+      defaultKeywords = listOf(
+        "burnout" to 6, "estres" to 5, "trabajo" to 4, "saturad" to 5, "sobrecarga" to 5,
+        "laboral" to 4, "agotamiento mental" to 5, "colapso" to 4, "mucho trabajo" to 4,
+        "jefe" to 3, "oficina" to 3, "presion" to 4, "plazos" to 3
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 432.0, SoundMode.EIGHT_D, 10.0, OrbitSpeed.SLOW, 3, "#60A5FA", "Azul calma", "Drenar el ruido de la jornada", "Inhala 4 s · exhala 4 s pausado", "Pongo una pausa sagrada a mis obligaciones."),
+        PhaseTemplate("Núcleo 1", 528.0, SoundMode.BINAURAL, 10.0, OrbitSpeed.SLOW, 5, "#FBBF24", "Oro ámbar", "Reorganización mental Alfa", "Suelta el entrecejo y los brazos", "Mi mente se aclara; elijo lo esencial y suelto lo superfluo."),
+        PhaseTemplate("Núcleo 2", 396.0, SoundMode.BINAURAL, 7.83, OrbitSpeed.SLOW, 4, "#E53935", "Rojo rubí enraizante", "Soltar la autoexigencia", "Siente el apoyo firme de la silla", "Mi valor no depende del cansancio ni de la prisa."),
+        PhaseTemplate("Cierre", 432.0, SoundMode.PURE_TONE, 10.0, OrbitSpeed.SLOW, 3, "#40E0D0", "Turquesa lúcido", "Claridad y equilibrio", "Estira suavemente la espalda", "Retomo mis tareas desde la serenidad y la lucidez.")
+      ),
+      mantras = listOf(
+        "Tengo derecho a descansar; mi paz mental es mi mayor prioridad.",
+        "Hago una cosa a la vez con calma, orden y claridad.",
+        "Suelto la urgencia ajena; camino con mi propio ritmo sostenible.",
+        "Renuncio a la autoexigencia destructiva y elijo la excelencia serena."
+      )
+    ),
+
+    // 6. CEFALEA TENSIONAL & MIGRAÑA
+    ClinicalDomain(
+      id = "dolor_cefalea",
+      baseProtocolId = "dolor_fisico",
+      category = ProtocolCategory.SALUD,
+      emoji = "💆",
+      baseTitle = "Alivio Neurosensorial de Cefalea y Migraña",
+      summary = "Dolor pulsátil de cabeza, sienes apretadas, fotofobia y pesadez craneal.",
+      benefits = "Reduce la hiperreactividad trigémino-vascular empleando 174 Hz (frecuencia anestésica Solfeggio) y 128 Hz en ondas Theta sedantes.",
+      guide = "Habitación a oscuras. Coloca una toalla fresca en la frente o nuca. Volumen muy bajo para no saturar los tímpanos.",
+      rationale = "Las frecuencias sonoras muy graves reducen la vasodilatación dolorosa sin provocar rebote acústico.",
+      defaultKeywords = listOf(
+        "dolor de cabeza" to 6, "cefalea" to 6, "migrana" to 6, "sienes" to 5, "frente" to 4,
+        "jaqueca" to 6, "pesadez en la cabeza" to 5, "craneo" to 4, "ojos cansados" to 4, "nuca" to 4
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 432.0, SoundMode.PURE_TONE, 6.0, OrbitSpeed.SLOW, 3, "#475569", "Gris suave sedante", "Atenuar estímulos sensoriales", "Respira lento y fresco por la nariz", "Permito que la pesadez de mi cabeza empiece a disolverse."),
+        PhaseTemplate("Núcleo 1", 174.0, SoundMode.BINAURAL, 5.0, OrbitSpeed.SLOW, 5, "#D96B27", "Terracota cálido", "Sedación neuroacústica Solfeggio", "Exhala hacia los hombros y nuca", "El dolor se ablanda y pierde intensidad con cada respiro."),
+        PhaseTemplate("Núcleo 2", 128.0, SoundMode.BINAURAL, 3.5, OrbitSpeed.SLOW, 5, "#B45309", "Cobre tierra", "Descarga de presión craneal", "Imagina un flujo fresco que limpia tu frente", "La presión cede; la frescura y el espacio regresan a mí."),
+        PhaseTemplate("Cierre", 285.0, SoundMode.PURE_TONE, 6.0, OrbitSpeed.SLOW, 2, "#F5D36F", "Oro tenue", "Regeneración y confort", "Descansa en quietud absoluta", "Mi mente descansa en alivio, claridad y serenidad.")
+      ),
+      mantras = listOf(
+        "Aflojo la presión de mi cabeza; el aire fresco despeja mi mente.",
+        "Doy permiso a mis pensamientos para callar y a mi cabeza para descansar.",
+        "La molestia se disuelve en el silencio; la calma se instala en mis sienes.",
+        "Respiro alivio; cada célula craneal encuentra reposo y alivio profundo."
+      )
+    ),
+
+    // 7. DOLOR DE CUELLO, ESPALDA & CONTRACTURAS
+    ClinicalDomain(
+      id = "dolor_espalda",
+      baseProtocolId = "dolor_fisico",
+      category = ProtocolCategory.SALUD,
+      emoji = "🪨",
+      baseTitle = "Liberación Miofascial de Cuello y Espalda",
+      summary = "Trapecios contraídos, cuello tieso, lumbalgia y nudos musculares.",
+      benefits = "Emite vibración profunda de 174 Hz y 285 Hz que actúa sobre los husos neuromusculares para desactivar el reflejo miotático hipertónico.",
+      guide = "Recuéstate sobre una superficie firme con rodillas flexionadas. Respira dirigiendo el aire hacia la zona que duele y exhala aflojando.",
+      rationale = "La combinación de 174 Hz Solfeggio con pulsos Delta (2.5 Hz) facilita la despolarización de la placa motora muscular.",
+      defaultKeywords = listOf(
+        "espalda" to 5, "cuello" to 5, "trapecios" to 5, "lumbar" to 5, "lumbago" to 6,
+        "contractura" to 5, "nudo" to 4, "muscular" to 4, "rigidez" to 4, "columna" to 4,
+        "ciatica" to 5, "torticulis" to 5, "hombro" to 4
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 432.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#F59E0B", "Ámbar cálido", "Aclimatación y calor corporal", "Inhala 4 s · exhala 6 s soltando hombros", "Permito que la coraza de mi espalda comience a ceder."),
+        PhaseTemplate("Núcleo 1", 174.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 5, "#D96B27", "Terracota", "Desactivación de nudos tensionales", "Envía el aire hacia el punto de dolor", "El calor relajante afloja cada fibra y ligamento tenso."),
+        PhaseTemplate("Núcleo 2", 128.0, SoundMode.BINAURAL, 2.5, OrbitSpeed.SLOW, 5, "#B45309", "Cobre profundo", "Descompresión neuromuscular Delta", "Suelta el peso del cuerpo en el suelo", "Libero las cargas ajenas que cargaba sobre mi espalda."),
+        PhaseTemplate("Cierre", 285.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 2, "#F5D36F", "Oro regenerador", "Restauración de flexibilidad", "Mueve lentamente los dedos de pies y manos", "Mi cuerpo recupera flexibilidad, soporte y ligereza natural.")
+      ),
+      mantras = listOf(
+        "Suelto las cargas que no me corresponden; mi espalda se aligera y descansa.",
+        "Cada fibra muscular se afloja; la fluidez y el alivio recorren mi columna.",
+        "Permito que mi cuerpo descanse de toda tensión sostenida.",
+        "Mi columna es flexible, fuerte y libre de dolor."
+      )
+    ),
+
+    // 8. GASTRITIS NERVIOSA, NUDO ESTOMACAL & COLON IRRITABLE
+    ClinicalDomain(
+      id = "digestivo_nervioso",
+      baseProtocolId = "armonia_digestiva",
+      category = ProtocolCategory.SALUD,
+      emoji = "🍵",
+      baseTitle = "Armonía Digestiva y Alivio del Plexo Solar",
+      summary = "Nudo en el estómago, gastritis emocional, acidez y colon espasmódico.",
+      benefits = "Restaura el tono motor gástrico e intestinal sincronizando el eje intestino-cerebro a través de la frecuencia Solfeggio 528 Hz y pulso Schumann.",
+      guide = "Coloca tu mano derecha tibia sobre la boca del estómago y la izquierda sobre el ombligo. Respira inflando suavemente el vientre al inhalar.",
+      rationale = "La frecuencia 528 Hz (Plexo Solar Manipura) asociada a ondas Theta/Schumann reduce la liberación de acetilcolina espasmogénica.",
+      defaultKeywords = listOf(
+        "estomago" to 5, "gastritis" to 6, "digestion" to 5, "colon" to 5, "nudo en el estomago" to 6,
+        "acidez" to 5, "reflujo" to 4, "panza" to 4, "vientre" to 4, "hinchazon" to 4,
+        "gases" to 4, "espasmo" to 4, "intestino" to 4, "pesadez estomacal" to 5
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 528.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.SLOW, 3, "#FBBF24", "Dorado suave", "Distensión gástrica envolvente", "Inhala inflando vientre · exhala lento", "Llevo calidez y serenidad al centro de mi abdomen."),
+        PhaseTemplate("Núcleo 1", 432.0, SoundMode.BINAURAL, 7.83, OrbitSpeed.SLOW, 5, "#FDD835", "Amarillo solar", "Regulación parasimpática Schumann", "Mano tibia en el plexo solar", "Mi estómago se relaja y suelta toda prisa nerviosa."),
+        PhaseTemplate("Núcleo 2", 528.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 4, "#F59E0B", "Ámbar dorado", "Restauración de mucosa y digestión", "Exhala como un suspiro suave", "Digiero la vida con calma, facilidad y amabilidad."),
+        PhaseTemplate("Cierre", 256.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#40E0D0", "Turquesa claro", "Integración metabólica", "Permanece quieto sintiendo la ligereza", "Mi centro digestivo está templado, sereno y en armonía.")
+      ),
+      mantras = listOf(
+        "Asimilo las experiencias con calma; mi estómago digiere en perfecta paz.",
+        "Suelto los nudos del vientre; el calor reconfortante habita en mi centro.",
+        "Mi sistema digestivo funciona con armonía, suavidad y bienestar.",
+        "No trago nada que me dañe; elijo nutrirme de paz y tranquilidad."
+      )
+    ),
+
+    // 9. DUELO, RUPTURA & CORAZÓN ROTO
+    ClinicalDomain(
+      id = "emocional_duelo",
+      baseProtocolId = "amor_propio_perdon",
+      category = ProtocolCategory.AMOR,
+      emoji = "🥀",
+      baseTitle = "Bálsamo para el Duelo y Sanación del Corazón",
+      summary = "Pérdida de un ser querido, separación sentimental y llanto contenido.",
+      benefits = "Acompaña el proceso de pérdida con compasión mediante la vibración de 639 Hz (Anahata / Corazón) y 432 Hz en frecuencias Theta cálidas.",
+      guide = "Permítete llorar o sentir sin juicio. Cruza tus brazos sobre el pecho en un abrazo suave y escucha con audífonos a volumen confortable.",
+      rationale = "Ofrece contención neuroacústica segura sin exigir euforia prematura, facilitando el procesamiento límbico del dolor afectivo.",
+      defaultKeywords = listOf(
+        "duelo" to 6, "luto" to 6, "fallec" to 5, "separac" to 5, "ruptura" to 5,
+        "corazon roto" to 6, "llorar" to 4, "dolor en el alma" to 5, "extrano" to 4,
+        "perdida" to 5, "desamor" to 5, "abandono" to 5
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 136.1, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#FDBA74", "Durazno cálido", "Abrazo sonoro de contención", "Respira hondo hacia el centro del pecho", "Me permito sentir y honro el amor que vive en mí."),
+        PhaseTemplate("Núcleo 1", 639.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 5, "#43A047", "Verde consuelo", "Sanación de la herida afectiva Theta", "Exhala suavemente el nudo del esternón", "Acepto el dolor con ternura; el amor no desaparece, se transforma."),
+        PhaseTemplate("Núcleo 2", 432.0, SoundMode.EIGHT_D, 6.0, OrbitSpeed.SLOW, 4, "#EC4899", "Rosa compasión", "Cobijo y abrazo envolvente", "Respira lento como recibiendo un bálsamo", "Envuelvo mi herida en respeto, paciencia y quietud."),
+        PhaseTemplate("Cierre", 528.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#34D399", "Esmeralda esperanza", "Apertura a la vida paso a paso", "Mano en el corazón, siente tu propio latido", "Poco a poco, la paz y la luz volverán a brotar en mi interior.")
+      ),
+      mantras = listOf(
+        "Honro lo vivido y bendigo el amor que compartí; hoy me abrazo con compasión.",
+        "Mi corazón tiene espacio para sanar a su propio tiempo y ritmo.",
+        "La herida se cura con ternura, paciencia y verdad; no estoy solo.",
+        "Respiro paz; confío en que la serenidad volverá a habitar en mi alma."
+      )
+    ),
+
+    // 10. TRISTEZA, DESÁNIMO & DEPRESIÓN REACTIVA
+    ClinicalDomain(
+      id = "emocional_tristeza",
+      baseProtocolId = "liberacion_tristeza",
+      category = ProtocolCategory.SALUD,
+      emoji = "🌅",
+      baseTitle = "Renacimiento del Ánimo y Esperanza Interior",
+      summary = "Tristeza profunda, falta de ganas, desmotivación y días grises.",
+      benefits = "Despierta gradualmente la dopamina y la vitalidad emocional mediante 417 Hz (transmutación de bloqueos) y 528 Hz en ondas Alfa luminosas (10 Hz).",
+      guide = "Abre cortinas o busca una ventana iluminada. Siéntate erguido y haz tres respiraciones profundas alargando la inhalación de energía fresca.",
+      rationale = "Elevación progresiva: se contiene primero el dolor con Theta para luego elevar el tono neuroquímico con Alfa y frecuencias ascendentes.",
+      defaultKeywords = listOf(
+        "tristeza" to 6, "triste" to 5, "desanimo" to 5, "depres" to 5, "sin ganas" to 5,
+        "apatia" to 5, "vacio" to 4, "melancolia" to 4, "desmotiv" to 4, "desgano" to 5,
+        "no tengo fuerzas" to 5, "desesperanza" to 5
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 136.1, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#FDBA74", "Durazno suave", "Aceptación compasiva", "Inhala lento · exhala sin juicio", "Acepto cómo me siento hoy con infinita amabilidad."),
+        PhaseTemplate("Núcleo 1", 417.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 5, "#FB8C00", "Naranja transmutación", "Disolver el estancamiento Theta", "Exhala la pesadez y abre los hombros", "La niebla pesada comienza a disolverse; hay un nuevo comienzo para mí."),
+        PhaseTemplate("Núcleo 2", 528.0, SoundMode.EIGHT_D, 10.0, OrbitSpeed.HARMONIC, 4, "#F5D36F", "Oro solar naciente", "Activación de vitalidad Alfa", "Inhala profundo llenando el pecho", "Una chispa de entusiasmo y fuerza limpia se enciende en mi ser."),
+        PhaseTemplate("Cierre", 639.0, SoundMode.PURE_TONE, 10.0, OrbitSpeed.SLOW, 3, "#43A047", "Verde renacer", "Estabilización del ánimo", "Sonríe suavemente hacia adentro", "Renazco paso a paso; la luz de la esperanza vive en mí.")
+      ),
+      mantras = listOf(
+        "Aún en los días más grises, mi fuerza interior permanece viva y lista para renacer.",
+        "Merezco sentir alegría y ligereza; hoy doy un paso amable hacia mi bienestar.",
+        "Mis emociones son nubes pasajeras; el sol de mi ser siempre sigue brillando.",
+        "Elijo la esperanza; cada respiración me conecta con una nueva oportunidad."
+      )
+    ),
+
+    // 11. ENFOQUE, CONCENTRACIÓN & ESTUDIO PARA EXÁMENES
+    ClinicalDomain(
+      id = "cognitivo_enfoque",
+      baseProtocolId = "claridad_mental",
+      category = ProtocolCategory.MENTE,
+      emoji = "🎯",
+      baseTitle = "Enfoque Láser y Retención Cognitiva",
+      summary = "Estudio intensivo, exámenes, dispersión mental y necesidad de memoria.",
+      benefits = "Induce sincronización hemisférica frontal mediante ondas Alfa (10 Hz) y Gamma (40 Hz breve) con frecuencias Solfeggio de claridad 741 Hz y 512 Hz.",
+      guide = "Siéntate con espalda recta en tu escritorio. Usa audífonos a volumen medio-bajo y ten agua a mano. Evita revisar el móvil durante la sesión.",
+      rationale = "El ritmo Alfa de 10 Hz reduce los distractores internos, mientras que una breve estimulación Gamma a 40 Hz consolida la potenciación a largo plazo (LTP) neuronal.",
+      defaultKeywords = listOf(
+        "concentra" to 6, "estudiar" to 6, "estudio" to 5, "examen" to 6, "oposicion" to 5,
+        "memoria" to 5, "enfoque" to 5, "distra" to 4, "leer" to 3, "retencion" to 5,
+        "aprender" to 4, "comprender" to 4, "claridad mental" to 5
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 432.0, SoundMode.EIGHT_D, 10.0, OrbitSpeed.HARMONIC, 2, "#38BDF8", "Celeste lúcido", "Despejar distracciones", "Inhala 4 s · exhala 4 s", "Dejo fuera todo lo accesorio; elijo un solo foco de atención."),
+        PhaseTemplate("Núcleo 1", 741.0, SoundMode.BINAURAL, 10.0, OrbitSpeed.SLOW, 5, "#1E88E5", "Azul cobalto", "Sintonización ejecutiva Alfa", "Postura firme, mirada despejada", "Mi mente está ordenada, lúcida y profundamente receptiva."),
+        PhaseTemplate("Núcleo 2", 512.0, SoundMode.BINAURAL, 40.0, OrbitSpeed.SLOW, 4, "#7C3AED", "Violeta cognición", "Agilidad nemotécnica Gamma", "Respiración uniforme y tranquila", "Asimilo conceptos con precisión y los retengo con seguridad."),
+        PhaseTemplate("Cierre", 528.0, SoundMode.PURE_TONE, 10.0, OrbitSpeed.SLOW, 2, "#2DD4BF", "Turquesa nítido", "Consolidación serena", "Tres respiraciones de confirmación", "Confío plenamente en mi memoria, agilidad y preparación.")
+      ),
+      mantras = listOf(
+        "Mi atención es un rayo claro y constante; comprendo y memorizo con soltura.",
+        "Tengo la capacidad, el tiempo y la calma para dominar lo que estudio.",
+        "Cada dato se organiza con orden en mi mente; confío en mi claridad mental.",
+        "Estudio con serenidad; mi mente retiene con facilidad y precisión."
+      )
+    ),
+
+    // 12. NIEBLA MENTAL, DISPERSIÓN & TDAH
+    ClinicalDomain(
+      id = "cognitivo_niebla",
+      baseProtocolId = "claridad_mental",
+      category = ProtocolCategory.MENTE,
+      emoji = "🌫️",
+      baseTitle = "Disipación de Niebla Mental y Orden Interior",
+      summary = "Sensación de mente nublada (brain fog), hiperactividad caótica y dispersión.",
+      benefits = "Reorganiza los patrones de coherencia interhemisférica mediante 741 Hz (resolución de bloqueos) y ritmo sensorial Schumann 7.83 Hz a Alfa 10 Hz.",
+      guide = "Bebe un vaso de agua antes de iniciar. Lava tu rostro con agua fresca, siéntate erguido y permite que el sonido barra la pesadez mental.",
+      rationale = "Drenaje de la sobrecarga dopaminérgica y reconstrucción de la red neuronal por defecto (DMN) equilibrada.",
+      defaultKeywords = listOf(
+        "niebla" to 6, "brain fog" to 6, "dispersion" to 5, "tdah" to 6, "desconcentrad" to 5,
+        "aturdido" to 5, "aturdimiento" to 5, "embotado" to 5, "embotamiento" to 5,
+        "mente nublada" to 6, "desorganizad" to 4, "caos mental" to 5
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 528.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.SLOW, 3, "#38BDF8", "Azul agua", "Barrer la pesadez estancada", "Inhala profundo · exhala lento", "Limpio el espacio mental; el aire fresco entra en mi cabeza."),
+        PhaseTemplate("Núcleo 1", 741.0, SoundMode.BINAURAL, 10.0, OrbitSpeed.SLOW, 5, "#0284C7", "Azul zafiro", "Estructuración y claridad Alfa", "Siente el entrecejo amplio y relajado", "La confusión se retira; el orden y el discernimiento se imponen."),
+        PhaseTemplate("Núcleo 2", 432.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 4, "#2DD4BF", "Menta lúcido", "Estabilización de atención sostenida", "Atiende al sonido puro sin distraerte", "Mi mente funciona con fluidez, precisión y calma natural."),
+        PhaseTemplate("Cierre", 256.0, SoundMode.PURE_TONE, 10.0, OrbitSpeed.SLOW, 3, "#40E0D0", "Turquesa diamante", "Integración y lucidez", "Abre los ojos y observa con nitidez", "Mi pensamiento es claro, directo y transparente como el agua.")
+      ),
+      mantras = listOf(
+        "La niebla se disipa; mi mente es un lago transparente y en calma.",
+        "Pienso con orden, claridad y serenidad; elijo una cosa a la vez.",
+        "Tengo la capacidad de enfocarme con facilidad y sin esfuerzo.",
+        "El orden reina en mi mente; actúo con lucidez y calma."
+      )
+    ),
+
+    // 13. PROSPERIDAD, ABUNDANCIA & DESBLOQUEO MATERIAL
+    ClinicalDomain(
+      id = "prosperidad_abundancia",
+      baseProtocolId = "prosperidad_material",
+      category = ProtocolCategory.DINERO,
+      emoji = "💰",
+      baseTitle = "Enraizamiento de Prosperidad y Certeza Material",
+      summary = "Miedo a la escasez, bloqueos económicos, ansiedad por dinero y deudas.",
+      benefits = "Disuelve el patrón limitante de miedo ancestral en Chakra Raíz (396 Hz) y despierta magnetismo de poder creador con 528 Hz y 136.1 Hz Ohm.",
+      guide = "Siéntate con los pies descalzos tocando el suelo. Imagina raíces profundas que te sostienen mientras afirmas con convicción y gratitud.",
+      rationale = "Enraizamiento en portadora de baja frecuencia para neutralizar la amígdala antes de proyectar metas claras en Alfa ejecutivo.",
+      defaultKeywords = listOf(
+        "dinero" to 6, "prosperidad" to 6, "abundancia" to 6, "escasez" to 6, "deuda" to 5,
+        "finanzas" to 5, "financier" to 5, "riqueza" to 5, "empleo" to 4, "negocio" to 4,
+        "falta de dinero" to 6, "bloqueo economico" to 6, "economi" to 5, "clientes" to 4
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 136.1, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#B91C1C", "Rubí tierra", "Estabilizar seguridad basal", "Pies firmes en el suelo · respira hondo", "Suelto el miedo a la carencia; la tierra me sostiene con firmeza."),
+        PhaseTemplate("Núcleo 1", 396.0, SoundMode.BINAURAL, 7.83, OrbitSpeed.SLOW, 5, "#E53935", "Rojo rubí", "Liberar bloqueos de supervivencia", "Exhala toda duda y limitación pasada", "Reconozco mi derecho a prosperar y recibir con dignidad."),
+        PhaseTemplate("Núcleo 2", 528.0, SoundMode.BINAURAL, 10.0, OrbitSpeed.SLOW, 5, "#FDD835", "Oro abundante", "Claridad y acción creadora Alfa", "Visualiza un logro concreto con gratitud", "Mis talentos generan valor real, bienestar y abundancia."),
+        PhaseTemplate("Cierre", 432.0, SoundMode.EIGHT_D, 10.0, OrbitSpeed.SLOW, 2, "#F5C86B", "Ámbar solar", "Fijar certeza y gratitud", "Tres respiraciones de profunda gratitud", "Agradezco la prosperidad que fluye hoy en mi vida con orden.")
+      ),
+      mantras = listOf(
+        "Merezco vivir en tranquilidad y abundancia; confío en mi capacidad de generar valor.",
+        "Suelto el miedo a la escasez; el universo provee cuando actúo con orden y fe.",
+        "Mis decisiones financieras son sabias, claras y prósperas.",
+        "Agradezco todo lo que tengo hoy y abro mis manos a nuevas bendiciones materiales.",
+        "La prosperidad llega a mi vida como resultado de mi servicio, amor y disciplina."
+      )
+    ),
+
+    // 14. PERDÓN, AMOR PROPIO & SANACIÓN DE VÍNCULOS
+    ClinicalDomain(
+      id = "amor_perdon",
+      baseProtocolId = "amor_propio_perdon",
+      category = ProtocolCategory.AMOR,
+      emoji = "💖",
+      baseTitle = "Apertura del Corazón, Autoestima y Perdón",
+      summary = "Rencor, dificultad para perdonar, heridas de infancia y desamor propio.",
+      benefits = "Abre el vórtice del Chakra Corazón (639 Hz) y disuelve armaduras afectivas mediante 528 Hz y 432 Hz en un entorno envolvente Theta.",
+      guide = "Coloca ambas manos en el centro del pecho. Siente el calor de tus palmas y repite el mantra sintiendo que te perdonas primero a ti mismo.",
+      rationale = "La frecuencia 639 Hz facilita la comunicación interpersonal compasiva y ayuda a liberar resentimiento enquistado.",
+      defaultKeywords = listOf(
+        "perdon" to 6, "perdonar" to 6, "amor propio" to 6, "autoestima" to 6, "rencor" to 5,
+        "pareja" to 4, "relacion" to 4, "odio" to 4, "resentimiento" to 5, "corazon" to 5,
+        "amargura" to 4, "quererme" to 5, "valorarme" to 5, "amor" to 4
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 432.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.SLOW, 3, "#F472B6", "Rosa suave", "Suavizar defensas del pecho", "Inhala al centro del pecho · exhala soltando", "Abro mi corazón al perdón, a la verdad y al amor incondicional."),
+        PhaseTemplate("Núcleo 1", 639.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 5, "#EC4899", "Rosa armonía", "Desbloqueo de rencor Theta", "Mano tibia en el pecho, suelta el rencor", "Perdono y me libero del peso del pasado; elijo mi libertad interior."),
+        PhaseTemplate("Núcleo 2", 528.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 4, "#43A047", "Verde esmeralda", "Coherencia y amor propio", "Inhala 5 s · exhala 5 s", "Me trato con respeto, compasión y profundo aprecio."),
+        PhaseTemplate("Cierre", 136.1, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#34D399", "Esmeralda claro", "Anclaje afectivo", "Siente tus latidos en paz", "Mi corazón reposa seguro, libre y lleno de amor.")
+      ),
+      mantras = listOf(
+        "Perdonar es mi regalo de libertad para mí mismo; suelto el rencor y avanzo en paz.",
+        "Merezco amarme tal como soy; me acepto, me honro y me cuido.",
+        "Suelto el deseo de cambiar el pasado; hoy elijo la paz de mi corazón.",
+        "El amor y la comprensión fluyen a través de mí sin obstáculos ni condiciones."
+      )
+    ),
+
+    // 15. FATIGA CRÓNICA, AGOTAMIENTO ADRENAL & RECUPERACIÓN VITAL
+    ClinicalDomain(
+      id = "vitalidad_fatiga",
+      baseProtocolId = "vitalidad_total",
+      category = ProtocolCategory.SALUD,
+      emoji = "⚡",
+      baseTitle = "Restauración Celular y Recarga Adrenal",
+      summary = "Cansancio crónico, despertar agotado, sobreentrenamiento y falta de vigor.",
+      benefits = "Promueve la bioestimulación mitocondrial con 285 Hz (regeneración de tejidos) y 136.1 Hz Ohm, activando suavemente el tono simpático matutino.",
+      guide = "Realízalo preferentemente por la mañana o después de comer. Hidrátate con agua y sales minerales y haz respiraciones completas.",
+      rationale = "No hiperestimula con cafeína sonora; primero recarga la reserva bioenergética en Schumann para luego elevar la frecuencia a Alfa.",
+      defaultKeywords = listOf(
+        "fatiga" to 6, "cansancio" to 6, "agotad" to 6, "sin energia" to 6, "debilidad" to 5,
+        "pesadez" to 4, "energia" to 5, "vitalidad" to 5, "adrenal" to 5, "agotamiento" to 6,
+        "sin fuerzas" to 6, "despertar cansado" to 6, "convalecenc" to 4
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 136.1, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 2, "#D96B27", "Terracota raíz", "Enraizar antes de recargar", "Inhala por nariz · exhala firme", "Conecto con la tierra y recupero la base de mi vitalidad."),
+        PhaseTemplate("Núcleo 1", 285.0, SoundMode.BINAURAL, 7.83, OrbitSpeed.SLOW, 4, "#F5D36F", "Oro regenerador", "Bioestimulación celular Schumann", "Respiración profunda hacia el plexo", "Mis células se recargan de energía limpia, fresca y constante."),
+        PhaseTemplate("Núcleo 2", 417.0, SoundMode.BINAURAL, 12.0, OrbitSpeed.SLOW, 4, "#FB8C00", "Naranja vital", "Despertar metabólico Beta suave", "Alarga la inhalación suavemente", "El impulso de vida recorre mis músculos y mi sistema nervioso."),
+        PhaseTemplate("Cierre", 528.0, SoundMode.EIGHT_D, 10.0, OrbitSpeed.HARMONIC, 2, "#40E0D0", "Turquesa brillante", "Integración de vigor", "Estira hombros y sonríe", "Avanzo hoy con energía serena, presencia y bienestar absoluto.")
+      ),
+      mantras = listOf(
+        "Mi cuerpo tiene una capacidad infinita de renovación y descanso.",
+        "Inhalo vitalidad y vigor limpio; exhalo todo agotamiento antiguo.",
+        "Respeto los tiempos de mi cuerpo y permito que la fuerza regrese a mí.",
+        "Hoy camino con ligereza, resistencia y energía serena."
+      )
+    ),
+
+    // 16. CHAKRA RAÍZ & ENRAIZAMIENTO (MULADHARA / URIN PACHA)
+    ClinicalDomain(
+      id = "chakra_raiz",
+      baseProtocolId = "dolor_fisico",
+      category = ProtocolCategory.SALUD,
+      emoji = "🔴",
+      baseTitle = "Alineación de Chakra Raíz (Muladhara): Firmeza y Base",
+      summary = "Miedo a no pertenecer, inseguridad física, pies fríos y desamparo.",
+      benefits = "Fortalece el soporte bioenergético en el perineo y piernas acoplando 396 Hz Solfeggio con la frecuencia de la Tierra 194.18 Hz / 136.1 Hz.",
+      guide = "Siéntate con espalda recta y pies bien apoyados en el piso. Visualiza una luz roja brillante en la base de tu columna que echa raíces.",
+      rationale = "El trabajo en frecuencias graves otorga seguridad biológica y estabilidad ante cambios bruscos.",
+      defaultKeywords = listOf(
+        "chakra raiz" to 6, "muladhara" to 6, "primer chakra" to 6, "enraizamiento" to 5,
+        "tierra" to 4, "pies" to 3, "supervivencia" to 5, "seguridad basica" to 5, "urin pacha" to 5
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 136.1, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#991B1B", "Rojo tierra", "Conexión elemental", "Siente el peso en los glúteos y pies", "Estoy aquí, en este cuerpo y en este momento."),
+        PhaseTemplate("Núcleo 1", 396.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 5, "#DC2626", "Rojo rubí brillante", "Disolución de miedo ancestral", "Exhala hacia el centro de la tierra", "Suelto el miedo a la existencia; la tierra me nutre y me protege."),
+        PhaseTemplate("Núcleo 2", 194.18, SoundMode.BINAURAL, 7.83, OrbitSpeed.SLOW, 4, "#B91C1C", "Rojo basal", "Frecuencia terrestre de rotación", "Inhala fuerza desde el suelo", "Tengo un lugar seguro y digno en este mundo."),
+        PhaseTemplate("Cierre", 432.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#E53935", "Rojo estabilidad", "Consolidación de estructura", "Respira tranquilo y siente tu firmeza", "Camino con pies firmes, corazón seguro y paz profunda.")
+      ),
+      mantras = listOf(
+        "Estoy a salvo en la tierra; tengo raíces firmes, profundas e inquebrantables.",
+        "Confío en mi sustento; el universo apoya mi existencia aquí y ahora.",
+        "Suelto todo miedo a la supervivencia; soy fuerte, estable y seguro.",
+        "Habito mi cuerpo con orgullo, gratitud y profunda estabilidad."
+      )
+    ),
+
+    // 17. CHAKRA CORONA & CONEXIÓN ESPIRITUAL (SAHASRARA / HANAQ PACHA)
+    ClinicalDomain(
+      id = "chakra_corona",
+      baseProtocolId = "claridad_mental",
+      category = ProtocolCategory.MENTE,
+      emoji = "👑",
+      baseTitle = "Apertura de Chakra Corona (Sahasrara): Trascendencia",
+      summary = "Búsqueda espiritual, meditación mística, trascendencia y silencio sagrado.",
+      benefits = "Expande la percepción transpersonal mediante la vibración de 963 Hz (frecuencia de la Unidad y glándula pineal) en ondas Theta místicas (4.5 Hz).",
+      guide = "Siéntate en postura meditativa con la coronilla apuntando al cielo. Mantén los ojos entornados y siente la coronilla receptiva.",
+      rationale = "963 Hz produce una resonancia acústica pura en cavidad craneal alta favoreciendo la quietud meditativa más profunda.",
+      defaultKeywords = listOf(
+        "chakra corona" to 6, "sahasrara" to 6, "septimo chakra" to 6, "espiritual" to 5,
+        "conexion cosmica" to 5, "meditacion profunda" to 5, "unidad" to 5, "hanaq pacha" to 5,
+        "iluminacion" to 4, "trascendencia" to 5, "silencio interior" to 5, "paz divina" to 5
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 528.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.SLOW, 3, "#A855F7", "Violeta etéreo", "Silenciar el ruido mundano", "Inhala 4 s · exhala 6 s", "Dejo fuera el bullicio; me abro al silencio sagrado."),
+        PhaseTemplate("Núcleo 1", 963.0, SoundMode.BINAURAL, 4.5, OrbitSpeed.SLOW, 5, "#D946EF", "Magenta cósmico", "Sintonización pineal Theta", "Atención suave en la coronilla", "Soy uno con el origen de toda vida; todo está en perfecta armonía."),
+        PhaseTemplate("Núcleo 2", 852.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 4, "#7E22CE", "Púrpura trascendente", "Despertar intuitivo espiritual", "Respira la luz que desciende sobre ti", "La sabiduría superior guía cada uno de mis pasos."),
+        PhaseTemplate("Cierre", 432.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#E879F9", "Luz blanca violeta", "Integración luminosa", "Tres respiraciones de reverencia y paz", "Llevo la serenidad cósmica a mi vida cotidiana en este plano.")
+      ),
+      mantras = listOf(
+        "Soy uno con la fuente infinita de paz, sabiduría y vida.",
+        "En el silencio de mi ser encuentro la respuesta y el consuelo divino.",
+        "Trascendió las limitaciones del ego y reposo en la luz de la verdad.",
+        "Mi mente es un templo de paz; la serenidad universal habita en mí."
+      )
+    ),
+
+    // 18. EQUILIBRIO ANDINO SAMAY & ALLIN KAWSAY
+    ClinicalDomain(
+      id = "andino_samay",
+      baseProtocolId = "antiestres_samay",
+      category = ProtocolCategory.SALUD,
+      emoji = "🪶",
+      baseTitle = "Respiración Sagrada Samay y Armonía Allin Kawsay",
+      summary = "Desconexión con la naturaleza, respiración pesada, falta de paz andina.",
+      benefits = "Restaura el Samay (aliento vital andino) fusionando la frecuencia de la Pachamama (136.1 Hz Ohm / 432 Hz) con frecuencias de limpieza Sami 528 Hz.",
+      guide = "Inhala pensando en recibir Sami (energía ligera) y exhala liberando Hucha (energía densa o pesada) hacia la tierra para que la transmute.",
+      rationale = "Medicina tradicional andina integrada a la psicoacústica moderna para la armonización energética integral.",
+      defaultKeywords = listOf(
+        "samay" to 6, "allin kawsay" to 6, "andina" to 5, "pachamama" to 6, "tuta killa" to 5,
+        "chacras andinas" to 5, "sami" to 5, "hucha" to 5, "respiracion andina" to 6, "munay" to 5
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 136.1, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#059669", "Verde Pachamama", "Conexión con la Madre Tierra", "Inhala Sami ligero · exhala Hucha densa", "Conecto mi corazón con el corazón sagrado de la Pachamama."),
+        PhaseTemplate("Núcleo 1", 528.0, SoundMode.BINAURAL, 7.83, OrbitSpeed.SLOW, 5, "#F59E0B", "Dorado solar Inti", "Limpieza energética y transformación", "Siente la luz dorada barriendo tu energía", "El aliento sagrado de la vida (Samay) purifica todo mi ser."),
+        PhaseTemplate("Núcleo 2", 432.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.HARMONIC, 4, "#0284C7", "Azul Killa nocturno", "Circulación armónica 8D", "Respira en sincronía con el cosmos", "Vivo en Allin Kawsay: en armonía conmigo, con los demás y con la tierra."),
+        PhaseTemplate("Cierre", 256.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#10B981", "Esmeralda andino", "Integración de equilibrio", "Pon una mano en tu pecho y di gracias", "Mi aliento es paz, mi andar es firmeza y mi corazón es amor sagrado.")
+      ),
+      mantras = listOf(
+        "Respiro el Samay sagrado de la vida; soy ligero, limpio y pleno.",
+        "Agradezco a la Pachamama su amor y soporte; camino en Allin Kawsay.",
+        "Mi corazón late en Munay (amor); vivo en armonía con todo lo que existe.",
+        "Libero toda pesadez a la tierra; renazco en fuerza, luz y equilibrio."
+      )
+    ),
+
+    // 19. CREATIVIDAD & BLOQUEO EXPRESIVO
+    ClinicalDomain(
+      id = "cognitivo_creatividad",
+      baseProtocolId = "claridad_mental",
+      category = ProtocolCategory.MENTE,
+      emoji = "🎨",
+      baseTitle = "Desbloqueo Creativo y Fluidez Expresiva",
+      summary = "Bloqueo de inspiración, miedo a escribir o crear, rigidez mental.",
+      benefits = "Abre el estado hipnagógico creativo Theta (6.5 Hz) acoplado a 741 Hz (solución intuitiva) y 417 Hz (transmutación de estancamiento).",
+      guide = "Ten libreta o boceto cerca. Cierra los ojos durante la sesión y permite que las imágenes mentales pasen sin juzgarlas.",
+      rationale = "Las ondas Theta facilitan asociaciones no lineales y pensamiento divergente entre ambos hemisferios.",
+      defaultKeywords = listOf(
+        "creativ" to 6, "inspirac" to 5, "escribir" to 5, "pintar" to 4, "arte" to 4,
+        "bloqueo creativo" to 6, "ideas" to 4, "inventar" to 4, "musica" to 3, "diseno" to 4
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 432.0, SoundMode.EIGHT_D, 10.0, OrbitSpeed.SLOW, 3, "#38BDF8", "Azul cielo", "Soltar la rigidez del juicio", "Inhala profundo · exhala soltando", "Doy permiso a mi imaginación para explorar sin miedo."),
+        PhaseTemplate("Núcleo 1", 417.0, SoundMode.BINAURAL, 6.5, OrbitSpeed.SLOW, 5, "#FB8C00", "Naranja creativo", "Desbloqueo de ideas Theta", "Deja que vengan imágenes libres", "La fuente de inspiración es inagotable dentro de mí."),
+        PhaseTemplate("Núcleo 2", 741.0, SoundMode.BINAURAL, 10.0, OrbitSpeed.SLOW, 4, "#1E88E5", "Azul expresión", "Claridad para dar forma a la idea", "Siente la soltura en manos y mente", "Mis ideas encuentran su cauce natural, auténtico y brillante."),
+        PhaseTemplate("Cierre", 528.0, SoundMode.PURE_TONE, 10.0, OrbitSpeed.SLOW, 3, "#40E0D0", "Turquesa destello", "Materialización creadora", "Toma el lápiz y comienza suave", "Creo con alegría, libertad y confianza en mi propia voz.")
+      ),
+      mantras = listOf(
+        "La creatividad fluye libremente a través de mí; suelto la necesidad de perfección.",
+        "Tengo ideas valiosas y el talento para darles vida con amor y originalidad.",
+        "Me permito experimentar, jugar y crear sin el peso de la crítica.",
+        "Mi canal creativo está abierto, fresco y listo para manifestar belleza."
+      )
+    ),
+
+    // 20. IRA, FRUSTRACIÓN & LIBERACIÓN DE RESENTIMIENTO
+    ClinicalDomain(
+      id = "emocional_ira",
+      baseProtocolId = "liberacion_tristeza",
+      category = ProtocolCategory.SALUD,
+      emoji = "🔥",
+      baseTitle = "Transmutación de Ira, Cólera y Frustración",
+      summary = "Ataques de rabia, impaciencia destructiva, mandíbula tensa por cólera.",
+      benefits = "Drena el calor neurovegetativo simpático con tonos puros de enraizamiento y modulación en ondas Alfa/Theta con 639 Hz y 396 Hz.",
+      guide = "Siéntate cómodo. Al exhalar, emite un suspiro largo y desinfla los hombros. No intentes reprimir la emoción; déjala evaporarse con el sonido.",
+      rationale = "La catarsis suave mediante tonos graves evita el pico de noradrenalina y restaura el control de la corteza prefrontal.",
+      defaultKeywords = listOf(
+        "ira" to 6, "rabia" to 6, "colera" to 6, "enojad" to 5, "enojo" to 5,
+        "frustrac" to 5, "impacienc" to 5, "furios" to 5, "molest" to 4, "agresiv" to 4
+      ),
+      phaseTemplates = listOf(
+        PhaseTemplate("Entrada", 396.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#991B1B", "Rojo tierra", "Descargar el fuego interno a tierra", "Inhala profundo · exhala con fuerza por la boca", "Suelto la necesidad de luchar; descargo este calor a la tierra."),
+        PhaseTemplate("Núcleo 1", 417.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 5, "#D97706", "Ámbar templado", "Transmutación de la amargura", "Afloja el cuello y abre las palmas de las manos", "La ira se apacigua; comprendo la herida y elijo la serenidad."),
+        PhaseTemplate("Núcleo 2", 639.0, SoundMode.BINAURAL, 7.83, OrbitSpeed.SLOW, 4, "#059669", "Verde apaciguador", "Reconexión empática", "Inhala 5 s · exhala 5 s", "Elijo responder con sabiduría en lugar de reaccionar con cólera."),
+        PhaseTemplate("Cierre", 432.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#0D9488", "Azul sereno", "Paz interior restaurada", "Respira en calma y reposa", "Soy dueño de mis emociones; habito en perfecta calma y templanza.")
+      ),
+      mantras = listOf(
+        "Elijo la paz por encima de tener la razón; mi calma vale más que cualquier discusión.",
+        "Respiro hondo y desactivo la reactividad; soy dueño de mi mente y de mi tiempo.",
+        "Suelto la frustración; acepto lo que no puedo cambiar y actúo con templanza.",
+        "Mi poder reside en mi serenidad, no en mi cólera."
+      )
+    )
+  )
 
   fun processUserQuery(
     query: String,
     recentMantras: Set<String> = emptySet(),
   ): ChatMessage {
     val cleanQuery = query.trim()
-    val q = cleanQuery.lowercase()
-    val (isRedFlag, safetyAlert) = detectSafetyAlert(q)
-    val domain = classifyBestDomain(q)
-    val baseProtocol = SolfeggioCatalog.protocols.first { it.id == domain.protocolId }
-    val phases = buildFourPhaseSequence(domain)
+    val qNorm = normalize(cleanQuery)
+    val (isRedFlag, safetyAlert) = detectSafetyAlert(cleanQuery)
+
+    val domain = classifyBestDomain(qNorm)
+    val isNocturnal = qNorm.contains("noche") || qNorm.contains("dormir") || qNorm.contains("cama") || qNorm.contains("madrugada") || qNorm.contains("insomnio")
+    val isDiurnal = qNorm.contains("manana") || qNorm.contains("estudi") || qNorm.contains("trabaj") || qNorm.contains("dia") || qNorm.contains("examen")
+    val isExpress = qNorm.contains("rapido") || qNorm.contains("corto") || qNorm.contains("pocos minutos") || qNorm.contains("expres")
+    val isDeep = qNorm.contains("profundo") || qNorm.contains("largo") || qNorm.contains("fuerte") || qNorm.contains("cronico")
+
+    val phases = synthesizePhases(domain, isNocturnal, isDiurnal, isExpress, isDeep)
     val totalMinutes = phases.sumOf { it.durationMinutes }
-    val mantra = pickNonRepeatingMantra(domain.id, q, recentMantras, baseProtocol.mantra)
 
-    val multiPhaseProtocol =
-      baseProtocol.copy(
-        id = baseProtocol.id,
-        title = domain.displayTitle,
-        summary = domain.summary,
-        benefits = domain.benefits,
-        mantra = mantra,
-        consultantGuide = domain.guide,
-        carrierHz = phases[1].carrierHz,
-        soundMode = phases[1].soundMode,
-        beatHz = phases[1].beatHz,
-        orbitSpeed = phases[1].orbitSpeed,
-        durationMinutes = totalMinutes,
-        lightColorHex = phases[1].lightColorHex,
-        lightColorName = phases[1].lightColorName,
-        lightColor = phases[1].lightColor,
-        secondaryLightColor = phases[0].lightColor,
-        multiPhaseSteps = phases.mapIndexed { idx, step ->
-          if (idx == 0) step.copy(mantra = mantra) else step
-        },
-      )
+    val mantra = pickSynthesizedMantra(domain, cleanQuery, recentMantras)
 
-    val aiText = buildExpertExplanation(
+    // Build the tailored protocol
+    val title = generateDynamicTitle(domain, cleanQuery)
+    val corePhase = phases.getOrNull(1) ?: phases[0]
+
+    val multiPhaseProtocol = TreatmentProtocol(
+      id = domain.baseProtocolId,
+      number = 0,
+      emoji = domain.emoji,
+      title = title,
+      category = domain.category,
+      summary = domain.summary,
+      benefits = domain.benefits,
+      mantra = mantra,
+      consultantGuide = domain.guide,
+      carrierHz = corePhase.carrierHz,
+      soundMode = corePhase.soundMode,
+      beatHz = corePhase.beatHz,
+      orbitSpeed = corePhase.orbitSpeed,
+      durationMinutes = totalMinutes,
+      lightColorHex = corePhase.lightColorHex,
+      lightColorName = corePhase.lightColorName,
+      lightColor = corePhase.lightColor,
+      secondaryLightColor = phases.firstOrNull()?.lightColor,
+      multiPhaseSteps = phases.mapIndexed { idx, step ->
+        if (idx == 0) step.copy(mantra = mantra) else step
+      },
+    )
+
+    val aiText = buildClinicalExplanation(
       protocol = multiPhaseProtocol,
       query = cleanQuery,
+      domain = domain,
       mantra = mantra,
       phases = phases,
-      rationale = domain.rationale,
       safetyAlert = safetyAlert,
+      isNocturnal = isNocturnal,
+      isDiurnal = isDiurnal,
     )
 
     return ChatMessage(
@@ -149,364 +822,210 @@ object TherapeuticAiAssistant {
     )
   }
 
-  private data class OfflineDomain(
-    val id: String,
-    val protocolId: String,
-    val displayTitle: String,
-    val summary: String,
-    val benefits: String,
-    val guide: String,
-    val rationale: String,
-    val keywords: List<Pair<String, Int>>,
-  )
+  private fun classifyBestDomain(qNorm: String): ClinicalDomain {
+    var bestDomain = clinicalDomains.first { it.id == "estres_ansiedad_aguda" }
+    var highestScore = -1
 
-  private val domains = listOf(
-    OfflineDomain(
-      id = "digestivo",
-      protocolId = "armonia_digestiva",
-      displayTitle = "Armonía Digestiva Multifase",
-      summary = "Alivio de nudo abdominal, nervios estomacales y pesadez.",
-      benefits = "Favorece la relajación del eje intestino-cerebro combinando inducción 8D suave, pulso terrestre Schumann y tono puro abdominal.",
-      guide = "Recuéstate o siéntate cómodo con una mano sobre el abdomen. Usa audífonos en las fases binaural/8D y respira inflando suavemente el vientre.",
-      rationale = "Secuencia descendente para activar el sistema parasimpático vagal sin mezclar 8D sobre binaural.",
-      keywords = listOf("estómago" to 4, "estomago" to 4, "digestión" to 4, "digestion" to 4, "digestiv" to 3, "gastrit" to 4, "abdomen" to 3, "panza" to 3, "vientre" to 3, "nudo" to 2, "náusea" to 3, "nausea" to 3, "reflujo" to 3),
-    ),
-    OfflineDomain(
-      id = "sueno",
-      protocolId = "sueno_profundo",
-      displayTitle = "Descenso al Sueño Profundo (4 fases)",
-      summary = "Insomnio, desvelo y mente activa en la noche.",
-      benefits = "Acompaña la transición gradual desde vigilia serena (Alfa) hacia relajación profunda (Theta) y descanso reparador (Delta 2 Hz).",
-      guide = "Atenúa luces, usa audífonos cómodos y evita pantallas brillantes. Permite que cada etapa desacelere tu respiración.",
-      rationale = "Progresión EEG natural Alfa → Theta → Delta sobre portadoras cálidas graves (432 Hz, 200 Hz, 136.1 Hz).",
-      keywords = listOf("dormir" to 4, "insomnio" to 5, "sueño" to 4, "sueno" to 4, "desvelo" to 4, "noche" to 2, "madrugada" to 3, "despertar" to 2, "descansar" to 2),
-    ),
-    OfflineDomain(
-      id = "vascular",
-      protocolId = "equilibrio_vascular",
-      displayTitle = "Coherencia Cardíaca y Calma Vagal",
-      summary = "Palpitaciones por estrés, pulso acelerado y agitación.",
-      benefits = "Sincroniza la respiración rítmica con portadoras cálidas y la resonancia terrestre Schumann (7.83 Hz) para recuperar serenidad.",
-      guide = "Inhala en 5 segundos y exhala en 5 segundos con audífonos a volumen bajo. (Si hay dolor de pecho real, consulta primero a un médico.)",
-      rationale = "Anclaje 8D suave seguido de binaural Schumann y cierre en tono puro coherente.",
-      keywords = listOf("cardíac" to 4, "cardiac" to 4, "presión" to 3, "presion" to 3, "pulso" to 4, "palpitac" to 4, "taquicard" to 4, "agitado" to 2, "agitada" to 2),
-    ),
-    OfflineDomain(
-      id = "dolor",
-      protocolId = "dolor_fisico",
-      displayTitle = "Alivio de Tensión y Dolor Muscular",
-      summary = "Cefalea tensional, cuello rígido, espalda y sobrecarga física.",
-      benefits = "Alterna portadora grave de enraizamiento (128 Hz y 174 Hz) con pulso Theta/Delta suave para invitar a soltar la coraza muscular.",
-      guide = "Afloja mandíbula, hombros y entrecejo al exhalar. Mantén el volumen suave y confortable.",
-      rationale = "Portadoras graves (174 Hz / 128 Hz) resultan menos fatigantes ante cefalea o tensión corporal.",
-      keywords = listOf("dolor" to 3, "cabeza" to 4, "migraña" to 4, "migrana" to 4, "muscular" to 4, "espalda" to 4, "cuello" to 4, "hombro" to 3, "inflamación" to 3, "inflamacion" to 3, "contractur" to 4, "articul" to 3, "físico" to 2, "fisico" to 2),
-    ),
-    OfflineDomain(
-      id = "estres",
-      protocolId = "antiestres_samay",
-      displayTitle = "Serenidad Samay Antiestrés",
-      summary = "Ansiedad laboral, mente saturada, agobio y nerviosismo.",
-      benefits = "Desacelera el ruido mental mediante órbita 8D suave, onda Alfa/Schumann de regulación y cierre estable en 432 Hz puro.",
-      guide = "Cierra los ojos en las fases con audífonos. Exhala más largo de lo que inhalas (4 s / 6 s).",
-      rationale = "Entrar con 8D rompe la rumiación mental; luego binaural Alfa/Schumann estabiliza el sistema nervioso.",
-      keywords = listOf("estrés" to 4, "estres" to 4, "ansiedad" to 5, "nervios" to 3, "calma" to 2, "agobio" to 4, "tensión" to 2, "tension" to 2, "pánico" to 4, "panico" to 4, "preocup" to 3, "abrumad" to 4),
-    ),
-    OfflineDomain(
-      id = "tristeza",
-      protocolId = "liberacion_tristeza",
-      displayTitle = "Renovación Emocional y Ánimo",
-      summary = "Tristeza, apatía, desgano o sobrecarga emocional.",
-      benefits = "Acompaña con calidez sin forzar euforia: contención emocional en 639 Hz, apertura suave en 417 Hz y luminosidad serena en Alfa.",
-      guide = "Permite sentir sin juzgar. Apoya una mano en el pecho durante la fase de cierre en tono puro.",
-      rationale = "Contención primero (Theta suave + 639 Hz) antes de movilizar energía con 8D activo suave (417 Hz).",
-      keywords = listOf("triste" to 4, "desánimo" to 4, "desanimo" to 4, "apatía" to 4, "apatia" to 4, "llorar" to 3, "melancol" to 4, "tristeza" to 4, "depres" to 4, "vacío" to 3, "vacio" to 3, "desgano" to 4),
-    ),
-    OfflineDomain(
-      id = "enfoque",
-      protocolId = "claridad_mental",
-      displayTitle = "Enfoque Lúcido y Estudio Activo",
-      summary = "Niebla mental, dispersión, exámenes o trabajo creativo.",
-      benefits = "Ordena la atención con Alfa (10 Hz) estable, refuerza la memoria de trabajo con Gamma suave (40 Hz breve) y cierra en 528 Hz claro.",
-      guide = "Usa audífonos a volumen bajo-medio mientras lees, planificas o estudias con postura erguida.",
-      rationale = "Fase Alfa de preparación seguida de núcleo breve de claridad cognitiva y aterrizaje sin fatiga.",
-      keywords = listOf("concentra" to 5, "estudio" to 4, "estudiar" to 4, "enfoque" to 4, "memoria" to 4, "claridad" to 3, "examen" to 4, "niebla" to 3, "distra" to 3, "productiv" to 3),
-    ),
-    OfflineDomain(
-      id = "prosperidad",
-      protocolId = "prosperidad_material",
-      displayTitle = "Firmeza Interior y Prosperidad",
-      summary = "Miedo a la escasez, bloqueo en metas y seguridad personal.",
-      benefits = "Trabaja confianza basal (396 Hz + 136.1 Hz Ohm), enfoque en decisiones (Alfa 10 Hz) y determinación serena.",
-      guide = "Define una sola acción concreta antes de iniciar y repite tu mantra con voz firme al finalizar.",
-      rationale = "Enraizamiento en portadora grave antes de inducir foco ejecutivo Alfa y cierre de confianza.",
-      keywords = listOf("dinero" to 4, "prosper" to 5, "abundancia" to 5, "escasez" to 4, "finan" to 4, "riqueza" to 4, "empleo" to 3, "trabajo" to 2, "negocio" to 3, "meta" to 2, "éxito" to 3, "exito" to 3),
-    ),
-    OfflineDomain(
-      id = "amor",
-      protocolId = "amor_propio_perdon",
-      displayTitle = "Apertura del Corazón y Perdón",
-      summary = "Duelo afectivo, rencor, heridas de pareja o autoestima.",
-      benefits = "Combina la calidez de 639 Hz y 432 Hz con ondas Theta suaves para facilitar compasión, perdón y descanso emocional.",
-      guide = "Busca un espacio íntimo y silencioso. Coloca ambas manos en el centro del pecho en las fases de tono puro.",
-      rationale = "Ambiente envolvente suave, núcleo emocional Theta + 639 Hz y cierre de integración cálida.",
-      keywords = listOf("amor" to 4, "pareja" to 4, "perdón" to 5, "perdon" to 5, "corazón" to 4, "corazon" to 4, "relación" to 3, "relacion" to 3, "duelo" to 5, "soledad" to 4, "rencor" to 4, "autoestima" to 4),
-    ),
-    OfflineDomain(
-      id = "vitalidad",
-      protocolId = "vitalidad_total",
-      displayTitle = "Recarga Vital y Energía Serena",
-      summary = "Agotamiento, pesadez matinal y falta de impulso.",
-      benefits = "Reactiva suavemente el tono vital combinando 285 Hz, resonancia Ohm (136.1 Hz) y pulso Alfa ascendente sin sobreestimular.",
-      guide = "Ideal por la mañana o a media tarde, hidratándote antes y respirando amplio.",
-      rationale = "Transición progresiva desde descanso hacia alerta serena (Schumann → Alfa → 8D activo leve).",
-      keywords = listOf("fatiga" to 5, "cansancio" to 4, "energía" to 3, "energia" to 3, "vital" to 3, "agotad" to 5, "debilidad" to 3, "sueño de día" to 3, "sin fuerzas" to 4),
-    ),
-    OfflineDomain(
-      id = "respiracion",
-      protocolId = "antiestres_samay",
-      displayTitle = "Expansión Respiratoria y Calma Torácica",
-      summary = "Tensión al respirar por estrés, suspiros constantes o rigidez.",
-      benefits = "Establece un ritmo respiratorio amplio y fluido mediante 8D lento, Schumann (7.83 Hz) y cierre cálido en 432 Hz.",
-      guide = "Abre los hombros suavemente y alarga la exhalación sin forzar el aire.",
-      rationale = "Frecuencias armónicas suaves acompañadas de conteo respiratorio 4-2-6 para soltar el diafragma.",
-      keywords = listOf("respir" to 4, "pecho apretado" to 4, "suspir" to 3, "diafragma" to 4, "aire" to 2, "pulmón" to 3, "pulmon" to 3),
-    ),
-    OfflineDomain(
-      id = "expresion",
-      protocolId = "claridad_mental",
-      displayTitle = "Claridad Expresiva y Creatividad",
-      summary = "Bloqueo creativo, inseguridad al hablar o garganta tensa.",
-      benefits = "Armoniza la expresión y la fluidez creativa combinando 741 Hz, 417 Hz y ondas Alfa/Theta de inspiración tranquila.",
-      guide = "Relaja lengua y mandíbula; tararea suavemente durante la fase final en tono puro.",
-      rationale = "Fase de suelta 8D, núcleo Theta creativo + 417 Hz, claridad en 741 Hz y cierre en tono puro.",
-      keywords = listOf("creativ" to 4, "hablar" to 3, "voz" to 3, "garganta" to 4, "expres" to 4, "comunic" to 3, "escribir" to 3, "inspirac" to 4),
-    ),
-  )
-
-  private fun classifyBestDomain(q: String): OfflineDomain {
-    var best = domains.first { it.id == "estres" }
-    var bestScore = -1
-    for (domain in domains) {
+    for (domain in clinicalDomains) {
       var score = 0
-      for ((kw, weight) in domain.keywords) {
-        if (q.contains(kw)) score += weight
+      for ((kw, weight) in domain.defaultKeywords) {
+        val normKw = normalize(kw)
+        if (qNorm.contains(normKw)) {
+          score += weight * 2
+        } else {
+          // Check word roots
+          val words = normKw.split(" ")
+          val matches = words.count { w -> w.length >= 4 && qNorm.contains(w) }
+          if (matches > 0) {
+            score += matches * weight
+          }
+        }
       }
-      if (score > bestScore) {
-        bestScore = score
-        best = domain
+
+      // Check category match
+      if (domain.category == ProtocolCategory.DINERO && (qNorm.contains("dinero") || qNorm.contains("plata") || qNorm.contains("abundancia"))) {
+        score += 8
+      }
+      if (domain.category == ProtocolCategory.AMOR && (qNorm.contains("pareja") || qNorm.contains("perdon") || qNorm.contains("amor"))) {
+        score += 8
+      }
+
+      if (score > highestScore) {
+        highestScore = score
+        bestDomain = domain
       }
     }
-    return best
+
+    return bestDomain
   }
 
-  private fun buildFourPhaseSequence(domain: OfflineDomain): List<TherapyPhaseStep> =
-    when (domain.id) {
-      "sueno" -> listOf(
-        step(0, "Entrada", 432.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.SLOW, 3, "#3B82F6", "Azul crepúsculo", "Desacelerar el ruido mental", "Inhala 4 s · exhala 6 s", "Suelto todo pendiente del día; mi mente se aquieta."),
-        step(1, "Núcleo 1", 200.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 6, "#4F46E5", "Índigo profundo", "Descenso a calma Theta", "Exhala largo y suelta los párpados", "Cada respiración me lleva a un silencio reparador."),
-        step(2, "Núcleo 2", 136.1, SoundMode.BINAURAL, 2.0, OrbitSpeed.SLOW, 6, "#1E1B4B", "Azul noche", "Inducción Delta de descanso", "Respira suave y natural sin contar", "Mi cuerpo descansa seguro, liviano y en paz."),
-        step(3, "Cierre", 174.0, SoundMode.PURE_TONE, 2.0, OrbitSpeed.SLOW, 3, "#141A33", "Luz tenue nocturna", "Integración hacia el sueño", "Deja el teléfono y descansa", "Confío en la noche y me entrego al descanso profundo."),
-      )
-      "dolor" -> listOf(
-        step(0, "Entrada", 432.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#F59E0B", "Ámbar cálido", "Preparar el cuerpo y bajar alerta", "Inhala 4 s · exhala 6 s soltando hombros", "Permito que mi cuerpo se afloje suavemente."),
-        step(1, "Núcleo 1", 174.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 5, "#D96B27", "Terracota", "Relajación profunda del tejido tenso", "Suelta mandíbula y frente al exhalar", "El calor y la calma envuelven cada músculo tenso."),
-        step(2, "Núcleo 2", 128.0, SoundMode.BINAURAL, 2.5, OrbitSpeed.SLOW, 5, "#B45309", "Cobre sereno", "Descarga física progresiva", "Respiración baja hacia el abdomen", "Libero toda carga física; el alivio fluye en mí."),
-        step(3, "Cierre", 285.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 2, "#F5D36F", "Oro solar", "Integración y confort corporal", "Mueve dedos suavemente al terminar", "Mi organismo recupera ligereza, equilibrio y bienestar."),
-      )
-      "digestivo" -> listOf(
-        step(0, "Entrada", 528.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.SLOW, 3, "#FBBF24", "Dorado suave", "Soltar tensión nerviosa mental", "Inhala 4 s · exhala 6 s", "Suelto la prisa y llevo calma a mi centro."),
-        step(1, "Núcleo 1", 432.0, SoundMode.BINAURAL, 7.83, OrbitSpeed.SLOW, 5, "#FDD835", "Amarillo dorado", "Regulación parasimpática Schumann", "Mano cálida sobre el abdomen", "Mi vientre se relaja y respira en armonía."),
-        step(2, "Núcleo 2", 528.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 4, "#F59E0B", "Ámbar solar", "Estabilización abdominal pura", "Respiración diafragmática lenta", "Asimilo este momento con suavidad y ligereza."),
-        step(3, "Cierre", 256.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#40E0D0", "Turquesa claro", "Integración tranquila", "Exhala suave sin apretar", "Mi centro vital está sereno, tibio y en paz."),
-      )
-      "enfoque" -> listOf(
-        step(0, "Entrada", 432.0, SoundMode.EIGHT_D, 10.0, OrbitSpeed.HARMONIC, 2, "#38BDF8", "Celeste claro", "Despejar distracciones", "Inhala 4 s · exhala 4 s", "Dejo fuera el ruido; elijo un solo foco."),
-        step(1, "Núcleo 1", 741.0, SoundMode.BINAURAL, 10.0, OrbitSpeed.SLOW, 5, "#1E88E5", "Azul cielo", "Vigilia serena Alfa", "Postura erguida y mirada descansada", "Mi mente está ordenada, lúcida y receptiva."),
-        step(2, "Núcleo 2", 512.0, SoundMode.BINAURAL, 40.0, OrbitSpeed.SLOW, 4, "#7C3AED", "Violeta claro", "Claridad cognitiva Gamma breve", "Respiración uniforme y tranquila", "Conecto ideas con precisión y serenidad."),
-        step(3, "Cierre", 528.0, SoundMode.PURE_TONE, 10.0, OrbitSpeed.SLOW, 2, "#2DD4BF", "Turquesa nítido", "Fijar aprendizaje sin fatiga", "Tres exhalaciones lentas", "Confío en mi memoria, criterio y claridad."),
-      )
-      "amor" -> listOf(
-        step(0, "Entrada", 432.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.SLOW, 3, "#F472B6", "Rosa suave", "Suavizar defensas emocionales", "Inhala al pecho · exhala soltando", "Abro espacio para la calma y la compasión."),
-        step(1, "Núcleo 1", 639.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 5, "#EC4899", "Rosa armonía", "Apertura emocional Theta", "Mano suave en el centro del pecho", "Perdono con serenidad y honro mi historia."),
-        step(2, "Núcleo 2", 528.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 4, "#43A047", "Verde esmeralda", "Coherencia afectiva pura", "Inhala 5 s · exhala 5 s", "Me trato con respeto, ternura y gratitud."),
-        step(3, "Cierre", 136.1, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#34D399", "Esmeralda claro", "Enraizamiento cálido", "Siente los pies firmes en el suelo", "Mi corazón descansa en paz y amor genuino."),
-      )
-      "tristeza" -> listOf(
-        step(0, "Entrada", 136.1, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#FDBA74", "Durazno cálido", "Contención suave sin forzar", "Respiración cálida y pausada", "Acepto cómo me siento hoy con amabilidad."),
-        step(1, "Núcleo 1", 639.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 5, "#43A047", "Verde esperanza", "Alivio emocional Theta", "Exhala soltando el nudo en el pecho", "La pesadez se transforma en comprensión."),
-        step(2, "Núcleo 2", 417.0, SoundMode.EIGHT_D, 10.0, OrbitSpeed.HARMONIC, 4, "#FB8C00", "Naranja vital", "Movilizar ánimo con suavidad", "Inhala profundo abriendo hombros", "Una luz nueva y tranquila amanece en mí."),
-        step(3, "Cierre", 528.0, SoundMode.PURE_TONE, 10.0, OrbitSpeed.SLOW, 3, "#F5D36F", "Oro solar", "Integración luminosa", "Sonrisa suave interna al exhalar", "Renazco paso a paso con esperanza y fuerza."),
-      )
-      "vitalidad" -> listOf(
-        step(0, "Entrada", 136.1, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 2, "#D96B27", "Terracota", "Enraizar antes de recargar", "Inhala por nariz · exhala firme", "Conecto con la tierra y recupero base."),
-        step(1, "Núcleo 1", 285.0, SoundMode.BINAURAL, 7.83, OrbitSpeed.SLOW, 4, "#F5D36F", "Oro solar", "Recuperación armónica Schumann", "Respiración profunda y constante", "Mi cuerpo se nutre de energía limpia y serena."),
-        step(2, "Núcleo 2", 417.0, SoundMode.BINAURAL, 12.0, OrbitSpeed.SLOW, 4, "#FB8C00", "Naranja vital", "Activación Beta baja sin estrés", "Alarga suavemente la inhalación", "La vitalidad circula clara por todo mi ser."),
-        step(3, "Cierre", 528.0, SoundMode.EIGHT_D, 10.0, OrbitSpeed.HARMONIC, 2, "#40E0D0", "Turquesa brillante", "Integrar frescura y foco", "Estira hombros suavemente al acabar", "Avanzo hoy con calma, energía y presencia."),
-      )
-      "prosperidad" -> listOf(
-        step(0, "Entrada", 136.1, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#B91C1C", "Rubí tierra", "Estabilizar seguridad basal", "Pies firmes y respiración estable", "Suelto el miedo; estoy firme y presente."),
-        step(1, "Núcleo 1", 396.0, SoundMode.BINAURAL, 7.83, OrbitSpeed.SLOW, 5, "#E53935", "Rojo rubí", "Liberar bloqueo y tensión", "Exhala toda duda o escasez", "Reconozco mi valor y mi capacidad real."),
-        step(2, "Núcleo 2", 528.0, SoundMode.BINAURAL, 10.0, OrbitSpeed.SLOW, 5, "#FDD835", "Dorado claro", "Claridad en decisiones Alfa", "Visualiza una meta concreta de hoy", "Actúo con orden, determinación y confianza."),
-        step(3, "Cierre", 432.0, SoundMode.EIGHT_D, 10.0, OrbitSpeed.SLOW, 2, "#F5C86B", "Ámbar solar", "Integrar serenidad y abundancia", "Tres respiraciones profundas de gratitud", "La prosperidad llega cuando actúo en equilibrio."),
-      )
-      "vascular" -> listOf(
-        step(0, "Entrada", 432.0, SoundMode.EIGHT_D, 7.83, OrbitSpeed.SLOW, 3, "#2DD4BF", "Turquesa sereno", "Desacelerar el ritmo mental", "Inhala 4 s · exhala 6 s", "Bajo el ritmo; estoy seguro en este instante."),
-        step(1, "Núcleo 1", 639.0, SoundMode.BINAURAL, 7.83, OrbitSpeed.SLOW, 5, "#43A047", "Verde esmeralda", "Coherencia Schumann vagal", "Inhala 5 s · exhala 5 s rítmico", "Mi pulso acompaña la calma de mi respiración."),
-        step(2, "Núcleo 2", 256.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 4, "#0D9488", "Verde agua", "Descenso parasimpático Theta", "Exhala suave sin contener el aire", "Todo mi pecho se abre en serenidad."),
-        step(3, "Cierre", 432.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 3, "#6EE7B7", "Menta suave", "Estabilización final", "Respira natural y reposa un minuto", "Recupero equilibrio, calma y estabilidad interior."),
-      )
-      "expresion" -> listOf(
-        step(0, "Entrada", 432.0, SoundMode.EIGHT_D, 10.0, OrbitSpeed.SLOW, 3, "#38BDF8", "Azul cielo", "Soltar rigidez mental", "Relaja mandíbula y hombros", "Permito que mis ideas fluyan sin presión."),
-        step(1, "Núcleo 1", 417.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 4, "#FB8C00", "Naranja suave", "Imaginación creativa Theta", "Respira hondo y deja venir imágenes", "Mi creatividad nace libre, clara y auténtica."),
-        step(2, "Núcleo 2", 741.0, SoundMode.BINAURAL, 10.0, OrbitSpeed.SLOW, 5, "#1E88E5", "Azul claro", "Expresión ordenada Alfa", "Siente la garganta amplia y suelta", "Expreso mi verdad con serenidad y firmeza."),
-        step(3, "Cierre", 639.0, SoundMode.PURE_TONE, 10.0, OrbitSpeed.SLOW, 3, "#40E0D0", "Turquesa armónico", "Integrar comunicación amable", "Tararea suave si lo deseas", "Mi voz transmite claridad, calma y confianza."),
-      )
-      else -> listOf(
-        step(0, "Entrada", 528.0, SoundMode.EIGHT_D, 10.0, OrbitSpeed.SLOW, 3, "#40E0D0", "Ámbar / Turquesa", "Romper la rumiación con 8D suave", "Inhala 4 s · exhala 6 s", "Suelto la urgencia; aquí y ahora estoy a salvo."),
-        step(1, "Núcleo 1", 432.0, SoundMode.BINAURAL, 7.83, OrbitSpeed.SLOW, 5, "#2DD4BF", "Turquesa", "Regulación nerviosa Schumann", "Exhala más largo de lo que inhalas", "Mi sistema nervioso vuelve a su ritmo natural."),
-        step(2, "Núcleo 2", 256.0, SoundMode.BINAURAL, 6.0, OrbitSpeed.SLOW, 5, "#60A5FA", "Azul calma", "Descarga mental Theta profunda", "Afloja entrecejo, cuello y manos", "Cada pensamiento pasa como una nube serena."),
-        step(3, "Cierre", 432.0, SoundMode.PURE_TONE, 7.83, OrbitSpeed.SLOW, 2, "#F5C86B", "Ámbar cálido", "Integración estable y lúcida", "Tres respiraciones tranquilas", "Regreso al presente en equilibrio y paz."),
+  private fun synthesizePhases(
+    domain: ClinicalDomain,
+    isNocturnal: Boolean,
+    isDiurnal: Boolean,
+    isExpress: Boolean,
+    isDeep: Boolean,
+  ): List<TherapyPhaseStep> {
+    val templates = domain.phaseTemplates.take(4)
+    return templates.mapIndexed { idx, t ->
+      var minutes = t.durationMinutes
+      if (isExpress) {
+        minutes = when (idx) {
+          0 -> 2
+          1 -> 4
+          2 -> 4
+          else -> 2
+        }
+      } else if (isDeep) {
+        minutes = when (idx) {
+          0 -> 3
+          1 -> 6
+          2 -> 6
+          else -> 4
+        }
+      }
+
+      var beat = t.beatHz
+      if (isNocturnal && idx in 1..2 && beat > 4.0) {
+        beat = if (idx == 1) 4.0 else 2.0
+      } else if (isDiurnal && idx in 1..2 && beat < 8.0) {
+        beat = if (idx == 1) 10.0 else 12.0
+      }
+
+      TherapyPhaseStep(
+        phaseIndex = idx,
+        phaseTitle = t.title,
+        carrierHz = t.carrierHz,
+        soundMode = t.soundMode,
+        beatHz = beat,
+        orbitSpeed = t.orbitSpeed,
+        durationMinutes = minutes.coerceIn(1, 10),
+        lightColorHex = t.hexColor,
+        lightColorName = t.colorName,
+        lightColor = runCatching { Color(android.graphics.Color.parseColor(t.hexColor)) }.getOrDefault(Color(0xFF40E0D0)),
+        purpose = t.purpose,
+        breathGuide = t.breathGuide,
+        mantra = t.defaultMantra,
       )
     }
+  }
 
-  private fun step(
-    index: Int,
-    title: String,
-    carrierHz: Double,
-    mode: SoundMode,
-    beatHz: Double,
-    orbit: OrbitSpeed,
-    minutes: Int,
-    hex: String,
-    colorName: String,
-    purpose: String,
-    breath: String,
-    mantra: String,
-  ): TherapyPhaseStep =
-    TherapyPhaseStep(
-      phaseIndex = index,
-      phaseTitle = title,
-      carrierHz = carrierHz,
-      soundMode = mode,
-      beatHz = beatHz,
-      orbitSpeed = orbit,
-      durationMinutes = minutes,
-      lightColorHex = hex,
-      lightColorName = colorName,
-      lightColor = runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color(0xFF40E0D0)),
-      purpose = purpose,
-      breathGuide = breath,
-      mantra = mantra,
-    )
+  private fun generateDynamicTitle(domain: ClinicalDomain, query: String): String {
+    val qNorm = normalize(query)
+    return when {
+      qNorm.contains("insomnio") -> "Protocolo de Inducción Nocturna y Sueño Profundo"
+      qNorm.contains("bruxismo") || qNorm.contains("dientes") -> "Protocolo de Alivio Mandibular y Bruxismo ATM"
+      qNorm.contains("gastritis") || qNorm.contains("estomago") -> "Armonía Neurodigestiva del Plexo Solar"
+      qNorm.contains("cefalea") || qNorm.contains("migrana") || qNorm.contains("cabeza") -> "Descompresión Neurosensorial de Cefalea y Sienes"
+      qNorm.contains("espalda") || qNorm.contains("lumbar") || qNorm.contains("cuello") -> "Liberación Miofascial de Cuello y Columna"
+      qNorm.contains("duelo") || qNorm.contains("separac") -> "Bálsamo del Corazón y Proceso de Duelo"
+      qNorm.contains("ansiedad") || qNorm.contains("panico") -> "Sintonización Vagal y Alivio Inmediato de Ansiedad"
+      qNorm.contains("examen") || qNorm.contains("estudi") -> "Claridad Cognitiva y Retención para Exámenes"
+      qNorm.contains("dinero") || qNorm.contains("abundancia") -> "Enraizamiento de Prosperidad y Certeza Material"
+      qNorm.contains("fatiga") || qNorm.contains("cansancio") -> "Restauración Celular y Recarga Vital"
+      else -> domain.baseTitle
+    }
+  }
 
-  private fun pickNonRepeatingMantra(
-    domainId: String,
+  private fun pickSynthesizedMantra(
+    domain: ClinicalDomain,
     query: String,
     recentMantras: Set<String>,
-    fallback: String,
   ): String {
-    val pool = when (domainId) {
-      "digestivo" -> listOf(
-        "Mi centro vital está tibio y receptivo; asimilo la vida con paz y ligereza.",
-        "Libero todo nudo y tensión en mi vientre; la armonía fluye suavemente en mí.",
-        "Mi estómago descansa de toda preocupación; el equilibrio natural retorna.",
-        "Respiro profundo hacia el abdomen; cada exhalación suelta la pesadez interna.",
-        "Mi cuerpo procesa el día con serenidad, calidez y calma digestiva.",
-      )
-      "sueno" -> listOf(
-        "Suelto el peso del día; mi mente desciende suavemente hacia el descanso profundo.",
-        "La noche me envuelve en calma; mi cuerpo se entrega al sueño reparador.",
-        "Cada exhalación disuelve la vigilia; duermo sereno y amanezco renovado.",
-        "El silencio acuna mis pensamientos; el descanso llega sin esfuerzo.",
-        "Confío en el ritmo de la noche; mi mente se apaga en completa paz.",
-      )
-      "estres" -> listOf(
-        "Inhalo luz y serenidad; exhalo toda prisa, exigencia y tensión acumulada.",
-        "Mi mente es un río cristalino; las preocupaciones pasan sin detenerme.",
-        "Estoy anclado en el presente; aquí y ahora tengo espacio para respirar.",
-        "Suelto el control excesivo; camino con serenidad paso a paso.",
-        "Mi respiración es mi refugio; cada latido me devuelve al centro.",
-      )
-      "dolor" -> listOf(
-        "Envío calma y alivio a cada fibra de mi cuerpo; la tensión se disuelve.",
-        "Aflojo toda coraza muscular; la ligereza circula suave por mi espalda y cuello.",
-        "Respiro hacia el alivio; mi cuerpo suelta la rigidez y descansa.",
-        "Escucho el mensaje de mi cuerpo y le respondo con quietud y cuidado.",
-        "Cada exhalación ablanda la molestia y devuelve confort natural.",
-      )
-      "tristeza" -> listOf(
-        "La esperanza amanece suave en mi pecho; acepto este momento con ternura.",
-        "Merezco sentir calma y alivio; mi ánimo se eleva paso a paso.",
-        "Mis emociones pasan como lluvia fértil; mi fortaleza renace en silencio.",
-        "Permito que una luz cálida abrace mi corazón y alivie la pesadez.",
-        "Aún en días grises, la paz interior permanece disponible para mí.",
-      )
-      "enfoque" -> listOf(
-        "Mi mente está lúcida, enfocada y despejada de toda neblina mental.",
-        "Elijo una tarea a la vez; comprendo con facilidad y decido con calma.",
-        "Cada pensamiento se ordena con precisión, claridad y serenidad.",
-        "Mi atención permanece firme y tranquila sin prisa ni agotamiento.",
-        "Aprendo con soltura y confío en la claridad de mi criterio.",
-      )
-      "prosperidad" -> listOf(
-        "La abundancia llega a mi vida cuando actúo con orden, firmeza y gratitud.",
-        "Suelto el miedo a la carencia; mis talentos crean valor real cada día.",
-        "Merezco bienestar integral; tomo decisiones financieras con serenidad.",
-        "Abro puertas nuevas con constancia, claridad y confianza interior.",
-        "Construyo estabilidad paso a paso con calma y determinación.",
-      )
-      "amor" -> listOf(
-        "Mi corazón está abierto al perdón genuino y a los vínculos sanos.",
-        "Me trato con respeto y compasión; cultivo paz dentro de mí.",
-        "Suelto el rencor pasado; doy espacio al afecto sincero y equilibrado.",
-        "Honro lo vivido y me abro con serenidad a nuevas etapas.",
-        "Merezco relaciones tranquilas, claras y recíprocas.",
-      )
-      "vitalidad" -> listOf(
-        "Mi cuerpo se recarga con energía limpia, serena y constante.",
-        "El cansancio se suaviza; mi respiración despierta fuerza tranquila.",
-        "Recupero impulso paso a paso sin forzar ni agotarme.",
-        "Cada célula descansa primero y luego renueva su vitalidad.",
-        "Avanzo hoy con presencia, claridad y ritmo equilibrado.",
-      )
-      else -> listOf(
-        fallback,
-        "Cultivo armonía, pausa y gratitud en cada respiración consciente.",
-        "Mi vibración se ordena con suavidad; hoy elijo calma y equilibrio.",
-        "Escucho el silencio y permito que el sonido me devuelva claridad.",
-      )
+    val normalizedRecent = recentMantras.map { normalize(it.trim()) }.toSet()
+    val availableHandcrafted = domain.mantras.filterNot { normalize(it.trim()) in normalizedRecent }
+
+    if (availableHandcrafted.isNotEmpty()) {
+      val hash = abs((query + System.nanoTime().toString()).hashCode())
+      return availableHandcrafted[hash % availableHandcrafted.size]
     }
 
-    val normalizedRecent = recentMantras.map { it.trim().lowercase() }.toSet()
-    val candidates = pool.filterNot { it.trim().lowercase() in normalizedRecent }
-    val activePool = if (candidates.isNotEmpty()) candidates else pool
-    val hash = abs((query + System.nanoTime().toString()).hashCode())
-    return activePool[hash % activePool.size]
+    // Combinatorial generative synthesis if handcrafted ones were used
+    val intros = listOf(
+      "En este instante sagrado",
+      "Con cada respiración consciente",
+      "Desde el centro de mi tranquilidad",
+      "Permito que esta frecuencia armónica",
+      "Suelto toda prisa y",
+      "En perfecta sincronía con mi ser",
+      "Abro espacio a la calma y",
+    )
+    val verbs = listOf(
+      "disuelve toda tensión acumulada en",
+      "devuelve el orden y la ligereza natural a",
+      "restaura la quietud y el bienestar en",
+      "limpia cualquier bloqueo persistente en",
+      "despierta un descanso seguro y reparador en",
+      "sintoniza con infinita sabiduría el ritmo de",
+    )
+    val centers = listOf(
+      "mi mente y mi sistema nervioso,",
+      "mi cuerpo y mis pensamientos,",
+      "mi respiración y mi centro vital,",
+      "mi descanso y mi templo interior,",
+      "cada célula y cada músculo,",
+    )
+    val closings = listOf(
+      "permitiéndome vivir con plenitud, ligereza y serenidad.",
+      "encontrando refugio en la paz inquebrantable del presente.",
+      "despertando mi vitalidad limpia, constante y renovada.",
+      "confiando en la sabiduría sanadora que habita en mí.",
+      "caminando con certeza, dignidad y profundo agradecimiento.",
+    )
+
+    val seed = abs((query + System.currentTimeMillis().toString()).hashCode())
+    val i1 = intros[seed % intros.size]
+    val i2 = verbs[(seed / 7) % verbs.size]
+    val i3 = centers[(seed / 13) % centers.size]
+    val i4 = closings[(seed / 19) % closings.size]
+
+    return "$i1 $i2 $i3 $i4"
   }
 
-  private fun buildExpertExplanation(
+  private fun buildClinicalExplanation(
     protocol: TreatmentProtocol,
     query: String,
+    domain: ClinicalDomain,
     mantra: String,
     phases: List<TherapyPhaseStep>,
-    rationale: String,
     safetyAlert: String?,
+    isNocturnal: Boolean,
+    isDiurnal: Boolean,
   ): String {
     val totalMin = phases.sumOf { it.durationMinutes }
     return buildString {
-      append("He analizado tu consulta (\"$query\") y diseñé un **protocolo multifase de ${phases.size} etapas** ($totalMin min) usando modos de audio **independientes** en cada fase.\n\n")
+      append("He analizado con precisión tu consulta: *\"$query\"*.\n\n")
+
       if (!safetyAlert.isNullOrBlank()) {
-        append("⚠️ **Seguridad prioritaria:** $safetyAlert\n\n")
+        append("⚠️ **Triaje y Seguridad:** $safetyAlert\n\n")
       }
-      append("**${protocol.emoji} ${protocol.title}**\n")
-      append("• **Criterio:** $rationale\n")
-      append("• **Beneficio esperado:** ${protocol.benefits}\n\n")
-      append("🎼 **Secuencia de fases:**\n")
+
+      append("🌿 **Diagnóstico Psicoacústico y Criterio:**\n")
+      append("${domain.rationale}\n\n")
+
+      append("✨ **${protocol.emoji} ${protocol.title}** ($totalMin minutos)\n")
+      append("• **Beneficio Clave:** ${protocol.benefits}\n")
+      append("• **Momento sugerido:** ${if (isNocturnal) "Sesión nocturna antes de dormir o acostado." else if (isDiurnal) "Sesión diurna en postura erguida." else "Sesión en ambiente silencioso y cómodo."}\n\n")
+
+      append("🎼 **Estructura de las 4 Fases Independientes:**\n")
       phases.forEachIndexed { idx, p ->
-        append("${idx + 1}. **${p.phaseTitle}** (${p.durationMinutes} min): ${p.soundSpecLabel()} — ${p.purpose}\n")
+        val modeDesc = when (p.soundMode) {
+          SoundMode.PURE_TONE -> "Tono Puro"
+          SoundMode.BINAURAL -> "Binaural (Pulso ${formatHz(p.beatHz)} Hz)"
+          SoundMode.EIGHT_D -> "Órbita 8D Espacial (${p.orbitSpeed.label})"
+        }
+        append("${idx + 1}. **${p.phaseTitle}** (${p.durationMinutes} min): **${formatHz(p.carrierHz)} Hz** · $modeDesc · Luz ${p.lightColorName}\n")
+        append("   ↳ *Objetivo:* ${p.purpose}\n")
+        append("   ↳ *Respiración:* ${p.breathGuide}\n")
       }
-      append("\n✨ **Mantra Único para Esta Sesión:**\n\"$mantra\"\n\n")
-      append("Pulsa **Siguiente · Configurar tratamiento** para revisar el resumen, grabar tu voz o enviarlo por QR.")
+
+      append("\n💎 **Mantra de Conexión Personalizado:**\n")
+      append("\"$mantra\"\n\n")
+
+      append("💡 **Guía del Terapeuta:**\n")
+      append("${domain.guide}\n\n")
+
+      append("Pulsa **Siguiente · Configurar tratamiento** para revisar las 4 fases en pantalla completa, grabar tu afirmación de voz o exportar la prescripción en código QR.")
     }
   }
 }
