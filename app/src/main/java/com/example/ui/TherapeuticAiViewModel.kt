@@ -64,7 +64,7 @@ data class TherapeuticAiUiState(
   val messages: List<ChatMessage> = listOf(TherapeuticAiAssistant.getInitialGreeting()),
   val isLoading: Boolean = false,
   val statusMessage: String? = null,
-  val useCloudAi: Boolean = true,
+  val useCloudAi: Boolean = false,
   val errorMessage: String? = null,
   val lastFailedQuery: String? = null,
   val usedMantras: Set<String> = emptySet(),
@@ -281,11 +281,12 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        if (isNoNetworkError(e)) {
-          Log.w(TAG, "No network detected; routing seamlessly to offline multi-phase engine", e)
+        if (isNoNetworkError(e) || isAppCheckOrAuthError(e)) {
+          Log.w(TAG, "Cloud AI unavailable due to network or App Check; routing seamlessly to offline multi-phase engine", e)
           val offlineMsg = TherapeuticAiAssistant.processUserQuery(query, _uiState.value.usedMantras)
+          val reason = if (isAppCheckOrAuthError(e)) "App Check / attestación remota no disponible en entorno local" else "Sin conexión"
           val noteMsg = offlineMsg.copy(
-            text = "Sin conexión en este momento — generé el plan con el **motor multifase offline**.\n\n${offlineMsg.text}",
+            text = "$reason — generé tu protocolo con el **motor multifase offline**.\n\n${offlineMsg.text}",
           )
           _uiState.update { st ->
             st.copy(
@@ -353,6 +354,20 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
         if ("unable to resolve host" in msg || "failed to connect" in msg || "network is unreachable" in msg) {
           return true
         }
+      }
+      cursor = cursor.cause
+      depth++
+    }
+    return false
+  }
+
+  private fun isAppCheckOrAuthError(e: Throwable): Boolean {
+    var cursor: Throwable? = e
+    var depth = 0
+    while (cursor != null && depth < 6) {
+      val msg = cursor.message.orEmpty().lowercase()
+      if ("app check" in msg || "token is invalid" in msg || "403" in msg || "permission" in msg || "unauthorized" in msg) {
+        return true
       }
       cursor = cursor.cause
       depth++
