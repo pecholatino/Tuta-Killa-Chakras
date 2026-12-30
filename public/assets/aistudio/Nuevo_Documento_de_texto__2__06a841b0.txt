@@ -1,0 +1,375 @@
+Análisis del error "Firebase App Check token is invalid"
+Diagnóstico
+
+Tu código actual tiene varios problemas fundamentales:
+
+1. Almacenamiento manual en SharedPreferences: El SDK de Firebase App Check ya gestiona su propio almacenamiento interno. Escribir manualmente en SharedPreferences no garantiza que el formato sea el correcto ni que el SDK lo lea cuando necesita generar un token.
+
+2. Timing de inicialización: installAppCheckProviderFactory() debe llamarse antes de que cualquier otra librería de Firebase acceda a App Check. Si Firebase AI Logic se inicializa antes (incluso implícitamente), usará el provider por defecto y generará un token inválido.
+
+3. Token por Intent: Pasar el debug token vía Intent es frágil, propenso a errores y no persiste correctamente entre ciclos de vida de la app.
+Solución 1 (Recomendada para desarrollo): Deshabilitar App Check en Firebase Console
+
+Esta es la solución más limpia y la que recomienda Google para entornos de desarrollo:
+Pasos en Firebase Console:
+
+1. Ve a console.firebase.google.com
+2. Selecciona tu proyecto
+3. Menú lateral → Build → App Check
+4. Selecciona tu app Android
+5. Haz clic en "Manage debug tokens" (ícono de llave o engranaje)
+6. Registra el hash SHA de tu debug keystore:
+
+# Obtener el SHA-1 de tu debug keystore
+keytool -list -v -alias androiddebugkey \
+  -keystore ~/.android/debug.keystore \
+  -storepass android -keypass android
+
+
+Registra ese hash como debug token. Firebase generará automáticamente un token de depuración asociado a ese certificado.
+
+7. En la configuración de App Check para tu proyecto, en la sección "Apps that use this App Check" o al configurar los servicios que usan App Check (incluido Vertex AI / Firebase AI), puedes hacer clic en "Enforce" y desactivar la aplicación para el ambiente de desarrollo, o simplemente no activar el enforcement todavía.
+Importante: Mientras App Check no esté en modo "Enforce" para el servicio que usas (en este caso Firebase AI Logic / Generative AI), las peticiones se aceptan sin token válido.
+Solución 2: Implementación correcta con DebugAppCheckProviderFactory
+
+Si necesitas tener App Check activo pero en modo debug, esta es la implementación correcta:
+Build.gradle (Module: app)
+
+dependencies {
+    // BoM de Firebase
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    
+    // Firebase AI Logic
+    implementation("com.google.firebase:firebase-ai")
+    
+    // App Check + Provider de debug
+    implementation("com.google.firebase:firebase-appcheck")
+    implementation("com.google.firebase:firebase-appcheck-debug")
+    
+    // Alternativa: Play Integrity (producción)
+    // implementation("com.google.firebase:firebase-appcheck-playintegrity")
+}
+
+Application class (inicialización correcta)
+
+Opened in Canvas
+(kotlin, 83 lines)
+
+AndroidManifest.xml
+
+<manifest ...>
+    <application
+        android:name=".MyApplication"
+        ...>
+        <!-- ... -->
+    </application>
+</manifest>
+
+Configuración en build.gradle para el token
+
+android {
+    // ...
+    
+    defaultConfig {
+        // ...
+        
+        // Leer el token desde gradle.properties o variables de entorno
+        val appCheckDebugToken: String = project.findProperty("FIREBASE_APPCHECK_DEBUG_TOKEN") 
+            ?: System.getenv("FIREBASE_APPCHECK_DEBUG_TOKEN") 
+            ?: ""
+        
+        buildConfigField("String", "APP_CHECK_DEBUG_TOKEN", "\"$appCheckDebugToken\"")
+    }
+}
+
+gradle.properties (NO subir a git)
+
+FIREBASE_APPCHECK_DEBUG_TOKEN=tu_debug_token_de_consola_aqui
+
+Solución 3 (La más pragmática): AppCheckProvider personalizado que omite validación
+
+Si quieres control total y evitar dependencias del token de consola:
+
+import com.google.firebase.appcheck.AppCheckProvider
+import com.google.firebase.appcheck.AppCheckToken
+import com.google.firebase.appcheck.AppCheckTokenResult
+import com.google.firebase.appcheck.AppCheckProviderFactory
+import java.util.Date
+import java.util.concurrent.TimeUnit
+
+/*
+  Provider personalizado que genera un token "fake" para desarrollo.
+  
+  NOTA: Esto SOLO funciona si App Check NO está en modo "Enforce" 
+  en la consola de Firebase para el servicio que usas.
+ /
+class NoOpAppCheckProvider : AppCheckProvider {
+    
+    override fun getToken(): Task<AppCheckToken> {
+        // Genera un token dummy que el backend aceptará solo si 
+        // App Check no está siendo enforceado
+        val token = AppCheckToken(
+            "dummy-debug-token-" + System.currentTimeMillis(),
+            Date(System.currentTimeMillis() + TimeUnit.HOURS.toMillis(1))
+        )
+        return Tasks.forResult(token)
+    }
+}
+
+class NoOpAppCheckProviderFactory : AppCheckProviderFactory {
+    override fun create(app: FirebaseApp): AppCheckProvider {
+        return NoOpAppCheckProvider()
+    }
+}
+
+
+Y en tu Application:
+
+private fun configureAppCheck() {
+    if (!BuildConfig.DEBUG) return
+    
+    val firebaseApp = Firebase.app()
+    
+    // Instala un provider que no genera errores locales
+    // pero el backend debe NO estar enforcing para aceptarlo
+    FirebaseAppCheck.getInstance(firebaseApp).installAppCheckProviderFactory(
+        NoOpAppCheckProviderFactory()
+    )
+}
+
+Solución 4 (La más robusta): Control condicional completo
+
+```kotlin
+class MyApplication : Application() {
+
+companion object {
+var isAppCheckConfigured = false
+private set
+}
+
+override fun onCreate() {
+super.onCreate()
+
+setupFirebase()
+setupAppCheck()
+}
+
+private fun setupFirebase() {
+FirebaseApp.initializeApp(this)
+}
+
+private fun setupAppCheck() {
+val firebaseApp = FirebaseApp.getInstance()
+
+when {
+BuildConfig.DEBUG && Build
+This reply hit the length limit and stopped early. 
+Continue exactly where you left off. Do not repeat what you already wrote, do not restart, and do not summarise. Resume from the last character.
+
+Qwen4 35B 2512 tokensConfig.DEBUG_USE_NO_APPCHECK ->
+// Modo "sin App Check" para desarrollo local rápido
+setupNoOpAppCheck(firebaseApp)
+
+BuildConfig.DEBUG && BuildConfig.APP_CHECK_DEBUG_TOKEN.isNotEmpty() ->
+// Modo debug con token real de Firebase Console
+setupDebugAppCheck(firebaseApp, BuildConfig.APP_CHECK_DEBUG_TOKEN)
+
+!BuildConfig.DEBUG ->
+// Producción: Play Integrity o DeviceCheck
+setupProductionAppCheck(firebaseApp)
+
+else ->
+Log.w("AppCheck", "DEBUG activo pero sin token configurado. " +
+"Las llamadas a Firebase AI pueden fallar si App Check está enforcing.")
+}
+
+isAppCheckConfigured = true
+}
+
+private fun setupDebugAppCheck(app: FirebaseApp, debugToken: String) {
+try {
+// Método oficial del SDK
+val factory = DebugAppCheckProviderFactory.getInstance()
+
+// El SDK lee el token de sus propias SharedPreferences internas.
+// La clave correcta depende de la versión del BOM.
+// Para firebase-bom >= 33.x:
+val prefs = app.getSharedPreferences(
+"com.google.firebase.appcheck.debug_debug_token",
+Context.MODE_PRIVATE
+)
+prefs.edit()
+.putString("debug_token", debugToken)
+.apply()
+
+FirebaseAppCheck.getInstance(app).installAppCheckProviderFactory(factory)
+
+Log.d("AppCheck", "✓ DebugAppCheckProvider configurado con token de consola")
+
+} catch (e: Exception) {
+Log.e("AppCheck", "✗ Error instalando DebugAppCheckProvider", e)
+// Fallback: no-op para no bloquear la app
+setupNoOpAppCheck(app)
+}
+}
+
+private fun setupNoOpAppCheck(app: FirebaseApp) {
+FirebaseAppCheck.getInstance(app).installAppCheckProviderFactory(
+object : AppCheckProviderFactory {
+override fun create(app: FirebaseApp): AppCheckProvider {
+return object : AppCheckProvider {
+override fun getToken(): Task<AppCheckToken> {
+return Tasks.forResult(
+AppCheckToken(
+"no-op-token-${System.currentTimeMillis()}",
+Date(System.currentTimeMillis() +
+TimeUnit.MINUTES.toMillis(30))
+)
+)
+}
+}
+}
+}
+)
+}
+
+private fun setupProductionAppCheck(app: FirebaseApp) {
+FirebaseAppCheck.getInstance(app).installAppCheckProviderFactory(
+PlayIntegrityAppCheckProviderFactory.getInstance()
+)
+}
+}
+
+---
+
+## Configuración final en build.gradle (módulo app)
+
+kotlin
+android {
+// ...
+
+buildFeatures {
+buildConfig = true
+}
+
+defaultConfig {
+// ...
+
+// Token para desarrollo - leer desde gradle.properties o variable de entorno
+val debugToken = project.findProperty("FIREBASE_APPCHECK_DEBUG_TOKEN")?.toString()
+?: System.getenv("FIREBASE_APPCHECK_DEBUG_TOKEN")
+?: ""
+
+buildConfigField("String", "APP_CHECK_DEBUG_TOKEN", "\"$debugToken\"")
+buildConfigField("boolean", "DEBUG_USE_NO_APPCHECK",
+project.findProperty("SKIP_APPCHECK")?.toString() ?: "false")
+}
+
+buildTypes {
+debug {
+// Habilitar logging verbose de Firebase App Check
+buildConfigField("boolean", "DEBUG_USE_NO_APPCHECK", "true")
+}
+release {
+isMinifyEnabled = true
+proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+}
+}
+}
+
+// Reglas de ProGuard/R8 para Firebase App Check
+// En el archivo proguard-rules.pro:
+/
+-keep class com.google.firebase.appcheck. { ; }
+-keep class com.google.firebase.appcheck.debug.* { ; }
+-dontwarn com.google.firebase.appcheck.*
+/
+
+---
+
+## Obtener el Debug Token correctamente
+
+bash
+Paso 1: Obtén el SHA-1 de tu keystore de debug
+keytool -list -v -alias androiddebugkey \
+-keystore ~/.android/debug.keystore \
+-storepass android -keypass android
+Ejemplo de salida:
+SHA1: A1:B2:C3:D4:E5:F6:A7:B8:C9:D0:E1:F2:A3:B4:C5:D6:E7:F8:A9:B0
+Paso 2: Ve a Firebase Console
+→ Tu proyecto → App Check → Tu app Android → "Manage debug tokens"
+→ Introduce el SHA-1 (sin los dos puntos)
+→ Firebase generará un DEBUG TOKEN (cadena larga)
+Paso 3: Copia ese token a gradle.properties (local, no en git)
+
+---
+
+## Verificación y debugging
+
+kotlin
+/*
+Utility para verificar el estado de App Check en runtime.
+Úsalo desde un botón de debug o al iniciar.
+/
+fun verifyAppCheckStatus() {
+val appCheck = Firebase.appCheck
+
+appCheck.token.addOnSuccessListener { token ->
+Log.d("AppCheck", "✓ Token obtenido exitosamente")
+Log.d("AppCheck", "Token value: ${token.token.take(20)}...")
+Log.d("AppCheck", "Expire time: ${token.expireTimeMillis}")
+}.addOnFailureListener { error ->
+Log.e("AppCheck", "✗ Error obteniendo token: ${error.message}", error)
+
+when {
+error.message?.contains("NO_PROVIDER") == true ->
+Log.e("AppCheck", "No hay provider instalado. Llama a configureAppCheck()")
+error.message?.contains("INVALID") == true ->
+Log.e("AppCheck", "Token inválido. Verifica el debug token en Console")
+else ->
+Log.e("AppCheck", "Error desconocido", error)
+}
+}
+}
+
+---
+
+## Resumen de la solución recomendada
+
+| Escenario | Solución |
+|-----------|----------|
+| Desarrollo local rápido | Desactiva "Enforce" en Firebase Console para el servicio de AI Logic |
+| Equipo con token compartido | DebugAppCheckProviderFactory + token en gradle.properties (gitignored) |
+| CI/CD o pruebas automáticas | Provider NoOp + enforcement desactivado en consola |
+| Producción | PlayIntegrityAppCheckProviderFactory (obligatorio) |
+
+---
+
+## Punto clave que resuelve tu problema
+
+El error "Firebase App Check token is invalid" ocurre porque:
+
+1. Firebase AI Logic requiere App Check habilitado/enforcing en el backend (Vertex AI / Gemini API).
+2. Tu código intenta instalar un DebugAppCheckProviderFactory pero el token almacenado internamente no coincide con lo que el backend espera.
+
+La solución más rápida y garantizada:
+
+kotlin
+// En MyApplication.onCreate() - ANTES de cualquier otra cosa:
+if (BuildConfig.DEBUG) {
+// Simplemente NO instales ningún provider de App Check.
+// Firebase usará el comportamiento por defecto.
+// Luego, en Firebase Console → App Check → Desactiva "Enforce"
+// para el proyecto o para el servicio específico.
+
+// Opcional: fuerza que App Check esté en modo "monitor" sin provider
+FirebaseAppCheck.getInstance(Firebase.app())
+}
+``
+
+Y en Firebase Console:
+- Ve a App Check → APIs & Services (o la sección de servicios protegidos)
+- Busca Vertex AI API o el servicio que usa Firebase AI Logic
+- Asegúrate de que NO esté en modo "Enforce" durante el desarrollo
+
+Esto permite que las llamadas a Firebase.ai.generativeModel(...)` funcionen sin token válido mientras desarrollas, y solo activas la protección cuando vayas a producción.

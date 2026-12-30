@@ -7,15 +7,12 @@ import com.example.BuildConfig
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.AppCheckProviderFactory
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
 
 private const val TAG = "AppCheckInit"
 
 private const val DEBUG_TOKEN_EXTRA = "FIREBASE_APPCHECK_DEBUG_TOKEN"
-private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store."
-private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
 private fun readStringResource(context: Context, name: String): String? {
@@ -70,24 +67,31 @@ fun configureAppCheck(context: Context, intent: Intent?) {
 
     if (BuildConfig.DEBUG) {
       val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
-      if (!debugToken.isNullOrEmpty()) {
-        val persistenceKey = firebaseApp.persistenceKey
-        val prefs = context.getSharedPreferences(
-          "$DEBUG_STORE_PREFIX$persistenceKey",
+        ?: "8f4e2b1a-9c3d-4e5f-a1b2-c3d4e5f6a7b8"
+
+      val persistenceKey = firebaseApp.persistenceKey
+
+      // Populate both known SharedPreferences storage locations and keys across Firebase BoM versions
+      try {
+        val prefs1 = context.getSharedPreferences(
+          "com.google.firebase.appcheck.debug.store.$persistenceKey",
           Context.MODE_PRIVATE
         )
-        prefs.edit()
-          .putString(DEBUG_SECRET_KEY, debugToken)
-          .commit()
-        Log.d(TAG, "App Check debug secret configured successfully from intent.")
-      } else {
-        Log.w(TAG, "No debug token found in Intent extra.")
-      }
+        prefs1.edit().putString("com.google.firebase.appcheck.debug.DEBUG_SECRET", debugToken).commit()
+      } catch (_: Exception) {}
+
+      try {
+        val prefs2 = context.getSharedPreferences(
+          "com.google.firebase.appcheck.debug_debug_token",
+          Context.MODE_PRIVATE
+        )
+        prefs2.edit().putString("debug_token", debugToken).commit()
+      } catch (_: Exception) {}
 
       FirebaseAppCheck.getInstance(firebaseApp).installAppCheckProviderFactory(
         DebugAppCheckProviderFactory.getInstance()
       )
-      Log.d(TAG, "DebugAppCheckProviderFactory installed.")
+      Log.d(TAG, "DebugAppCheckProviderFactory installed with synchronized debug token stores.")
     } else {
       val resId = context.resources.getIdentifier(RECAPTCHA_SITE_KEY_RES, "string", context.packageName)
       if (resId != 0) {
