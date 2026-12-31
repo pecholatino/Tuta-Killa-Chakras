@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Cloud
@@ -147,16 +148,27 @@ fun AsistenteTerapeuticoScreen(
         Row(
           modifier = Modifier.weight(1f),
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+          IconButton(
+            onClick = onBack,
+            modifier = Modifier.testTag("btn_ai_back"),
+          ) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+              contentDescription = "Volver atrás",
+              tint = MoonGold,
+              modifier = Modifier.size(22.dp),
+            )
+          }
           Box(
             modifier =
               Modifier
-                .size(40.dp)
+                .size(36.dp)
                 .background(Color(0xFF7C3AED).copy(alpha = 0.28f), CircleShape),
             contentAlignment = Alignment.Center,
           ) {
-            Text(text = "🤖", fontSize = 20.sp)
+            Text(text = "🤖", fontSize = 18.sp)
           }
           Column(modifier = Modifier.weight(1f)) {
             Text(

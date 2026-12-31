@@ -1343,6 +1343,7 @@ fun TutaKillaApp(
         currentRoute == TutaKillaRoutes.CLIENT_REGISTRY ||
         currentRoute == TutaKillaRoutes.PATIENT_PLAN_QR ||
         currentRoute == TutaKillaRoutes.CUSTOM_FREQ ||
+        currentRoute == TutaKillaRoutes.THERAPEUTIC_AI ||
         (currentRoute == TutaKillaRoutes.PROTOCOL_SESSION && !protocolSessionState.isRunning)
 
     val canNavigateBack =
