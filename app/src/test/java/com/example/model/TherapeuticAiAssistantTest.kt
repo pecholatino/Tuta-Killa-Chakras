@@ -119,6 +119,11 @@ class TherapeuticAiAssistantTest {
       "mi perro tiene insomnio",
       "mi gato esta triste",
       "la silla tiene ansiedad",
+      "me arde la mesa",
+      "tengo ansiedad de silla",
+      "los zapatos tienen estres",
+      "como limpiar mi cama",
+      "cuanto cuesta una mesa para dormir",
     )
     absurdInputs.forEach { query ->
       val msg = TherapeuticAiAssistant.processUserQuery(query)
@@ -138,11 +143,53 @@ class TherapeuticAiAssistantTest {
       "me duele mucho la cabeza y el cuello",
       "me duele el estomago",
       "tengo dolor de espalda baja",
+      "me duele la rodilla",
     )
     validQueries.forEach { query ->
       val msg = TherapeuticAiAssistant.processUserQuery(query)
       assertNotNull("Valid query '$query' must produce a protocol", msg.recommendedProtocol)
       assertEquals(4, msg.recommendedProtocol!!.multiPhaseSteps.size)
     }
+  }
+
+  @Test
+  fun respectsNegationsWhilePreservingDeficiencySymptoms() {
+    val noInsomniaOnlyFatigue = TherapeuticAiAssistant.processUserQuery("no tengo insomnio, solo cansancio")
+    assertEquals("vitalidad_fatiga", noInsomniaOnlyFatigue.clinicalDomainId)
+
+    val notStressButSad = TherapeuticAiAssistant.processUserQuery("no es estres, es tristeza")
+    assertEquals("emocional_tristeza", notStressButSad.clinicalDomainId)
+
+    val noEnergy = TherapeuticAiAssistant.processUserQuery("no tengo energia")
+    assertEquals("vitalidad_fatiga", noEnergy.clinicalDomainId)
+
+    val cantSleep = TherapeuticAiAssistant.processUserQuery("no puedo dormir")
+    assertEquals("sueno_insomnio", cantSleep.clinicalDomainId)
+  }
+
+  @Test
+  fun supportsMultiTurnConversationalFollowUps() {
+    val initial = TherapeuticAiAssistant.processUserQuery("Tengo mucha ansiedad y estrés")
+    assertNotNull(initial.recommendedProtocol)
+    val history = listOf(
+      ChatMessage(id = "u1", sender = MessageSender.USER, text = "Tengo mucha ansiedad y estrés"),
+      initial,
+    )
+
+    val askHeadphones = TherapeuticAiAssistant.processUserQuery("necesito audifonos?", emptySet(), history)
+    assertNull(askHeadphones.recommendedProtocol)
+    assertTrue(askHeadphones.text.contains("Binaural") || askHeadphones.text.contains("audífonos"))
+
+    val speakerAdapted = TherapeuticAiAssistant.processUserQuery("sin audifonos", emptySet(), history)
+    assertNotNull(speakerAdapted.recommendedProtocol)
+    assertTrue(speakerAdapted.recommendedProtocol!!.multiPhaseSteps.all { it.soundMode == SoundMode.PURE_TONE })
+
+    val shorter = TherapeuticAiAssistant.processUserQuery("hazlo mas corto", emptySet(), history)
+    assertNotNull(shorter.recommendedProtocol)
+    assertTrue(shorter.recommendedProtocol!!.durationMinutes < initial.recommendedProtocol!!.durationMinutes)
+
+    val thanksBetter = TherapeuticAiAssistant.processUserQuery("me siento mejor, gracias", emptySet(), history)
+    assertNull(thanksBetter.recommendedProtocol)
+    assertTrue(thanksBetter.text.contains("sientes mejor"))
   }
 }

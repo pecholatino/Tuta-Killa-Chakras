@@ -18,9 +18,6 @@ import com.example.model.SoundMode
 import com.example.model.TherapeuticAiAssistant
 import com.example.model.TherapyPhaseStep
 import com.example.model.TreatmentProtocol
-import java.io.IOException
-import java.net.ConnectException
-import java.net.UnknownHostException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -50,16 +47,18 @@ data class TherapeuticAiUiState(
 class TherapeuticAiViewModel(application: Application) : AndroidViewModel(application) {
 
   private val jsonSchemaInstruction = """
-    Responde ÚNICAMENTE con un objeto JSON válido (sin bloques de código markdown ni texto adicional) que cumpla exactamente con la siguiente estructura:
+    Responde ÚNICAMENTE con un objeto JSON válido (sin bloques markdown ni texto fuera del JSON) con esta estructura:
     {
-      "title": "Título del protocolo",
+      "responseType": "PROTOCOL" (usa "PROTOCOL" solo si hay un síntoma físico, emocional, de sueño o meta de bienestar humana real; usa "CONVERSATION" para saludos, agradecimientos, preguntas sobre la app o pedidos demasiado vagos que requieran aclarar; usa "REJECT_ABSURD" para palabras sueltas incoherentes o molestias atribuidas a objetos/animales como "me duele la mesa" o "mi perro tiene insomnio"; usa "RED_FLAG" para emergencias médicas graves),
+      "assistantMessage": "Respuesta empática, humana y clara en español. Si no corresponde protocolo, conversa o explica con amabilidad por qué no se genera tratamiento.",
+      "title": "Título del protocolo (solo si responseType es PROTOCOL)",
       "emoji": "✨",
       "category": "SALUD" (o MENTE, AMOR, DINERO),
       "summary": "Resumen corto",
       "benefits": "Beneficios de bienestar",
       "rationale": "Por qué se eligió esta progresión",
       "consultantGuide": "Guía práctica de uso",
-      "mantra": "Mantra en español",
+      "mantra": "Mantra único en español (vacío si no es PROTOCOL)",
       "isRedFlag": false,
       "safetyAlert": "",
       "phases": [
@@ -75,73 +74,56 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
           "purpose": "Calma inicial",
           "breathGuide": "Inhala profundo",
           "mantra": "Respiro en paz"
-        },
-        {
-          "phaseTitle": "Núcleo 1",
-          "carrierHz": 528.0,
-          "soundMode": "PURE_TONE",
-          "beatHz": 6.0,
-          "orbitSpeed": "SLOW",
-          "durationMinutes": 4,
-          "lightColorHex": "#00FF00",
-          "lightColorName": "Verde",
-          "purpose": "Sanación",
-          "breathGuide": "Mantén y suelta",
-          "mantra": "Sano mi ser"
-        },
-        {
-          "phaseTitle": "Núcleo 2",
-          "carrierHz": 639.0,
-          "soundMode": "EIGHT_D",
-          "beatHz": 10.0,
-          "orbitSpeed": "HARMONIC",
-          "durationMinutes": 4,
-          "lightColorHex": "#0000FF",
-          "lightColorName": "Azul",
-          "purpose": "Armonía",
-          "breathGuide": "Fluido y libre",
-          "mantra": "Conecto con todo"
-        },
-        {
-          "phaseTitle": "Cierre",
-          "carrierHz": 136.1,
-          "soundMode": "BINAURAL",
-          "beatHz": 2.0,
-          "orbitSpeed": "SLOW",
-          "durationMinutes": 3,
-          "lightColorHex": "#800080",
-          "lightColorName": "Violeta",
-          "purpose": "Integración",
-          "breathGuide": "Regreso suave",
-          "mantra": "Estoy en paz"
         }
       ]
     }
+    REGLAS ESTRICTAS:
+    - Cuando responseType sea PROTOCOL, incluye EXACTAMENTE 4 etapas (Entrada, Núcleo 1, Núcleo 2, Cierre), cada una con soundMode en [PURE_TONE, BINAURAL, EIGHT_D], carrierHz entre 80 y 1200, beatHz entre 0.5 y 40.
+    - Cuando responseType sea CONVERSATION, REJECT_ABSURD o RED_FLAG, deja "phases": [] y "mantra": "".
   """.trimIndent()
 
   private val sharedSystemInstruction = content {
     text(
       """
-      Eres el diseñador experto en psicoacústica, naturopatía complementaria, frecuencias de Solfeggio, armónicas y entrenamiento EEG de la app Tuta Killa Chakras.
-      Diseña SIEMPRE un protocolo multifase de EXACTAMENTE 4 etapas: Entrada, Núcleo 1, Núcleo 2 y Cierre.
-      Cada etapa usa un ÚNICO modo de audio independiente: PURE_TONE, BINAURAL o EIGHT_D.
-      carrierHz entre 80 y 1200, beatHz entre 0.5 y 40.
+      Eres el asistente terapéutico experto en psicoacústica, naturopatía complementaria, frecuencias Solfeggio y entrenamiento EEG de la app Tuta Killa Chakras.
+      Mantén un trato cálido, humano, profesional y coherente en español.
+      Nunca inventes tratamientos para frases absurdas, objetos inanimados o animales; aclara amablemente que trabajas solo con síntomas y bienestar humanos.
+      Ante emergencias médicas o crisis graves (dolor de pecho, dificultad para respirar, desmayos, autolesión), marca responseType="RED_FLAG" y NO generes audio terapéutico.
       $jsonSchemaInstruction
       """.trimIndent()
     )
   }
 
+  private val cloudGenerationConfig = generationConfig {
+    temperature = 0.65f
+    responseMimeType = "application/json"
+  }
+
+  private fun configuredApiKey(): String = BuildConfig.GEMINI_API_KEY.trim()
+
+  private fun isApiKeyConfigured(): Boolean {
+    val key = configuredApiKey()
+    return key.isNotEmpty() &&
+      key != "YOUR_GEMINI_API_KEY" &&
+      key != "GEMINI_API_KEY_DEFAULT_VALUE" &&
+      key != "AIzaSyDummyKeyForBuild"
+  }
+
   private val primaryModel by lazy {
     GenerativeModel(
-      modelName = "gemini-1.5-flash",
-      apiKey = "AIzaSyDummyKeyForBuild"
+      modelName = "gemini-flash-latest",
+      apiKey = configuredApiKey(),
+      generationConfig = cloudGenerationConfig,
+      systemInstruction = sharedSystemInstruction,
     )
   }
 
   private val fallbackModel by lazy {
     GenerativeModel(
-      modelName = "gemini-1.5-flash",
-      apiKey = "AIzaSyDummyKeyForBuild"
+      modelName = "gemini-2.5-flash",
+      apiKey = configuredApiKey(),
+      generationConfig = cloudGenerationConfig,
+      systemInstruction = sharedSystemInstruction,
     )
   }
 
@@ -159,8 +141,12 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
   fun runOfflineFallbackFor(query: String) {
     val clean = query.trim()
     if (clean.isBlank()) return
-    val currentMantras = _uiState.value.usedMantras
-    val offlineMsg = TherapeuticAiAssistant.processUserQuery(clean, currentMantras)
+    val currentState = _uiState.value
+    val offlineMsg = TherapeuticAiAssistant.processUserQuery(
+      query = clean,
+      recentMantras = currentState.usedMantras,
+      conversationHistory = currentState.messages,
+    )
     _uiState.update { st ->
       st.copy(
         messages = st.messages + offlineMsg,
@@ -177,6 +163,7 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
     val query = rawQuery.trim()
     if (query.isBlank() || _uiState.value.isLoading) return
 
+    val historyBeforeUser = _uiState.value.messages
     val userMsg = ChatMessage(
       id = "user_${System.currentTimeMillis()}",
       sender = MessageSender.USER,
@@ -191,7 +178,52 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
     }
 
     if (!_uiState.value.useCloudAi) {
-      runOfflineFallbackFor(query)
+      val currentMantras = _uiState.value.usedMantras
+      val offlineMsg = TherapeuticAiAssistant.processUserQuery(
+        query = query,
+        recentMantras = currentMantras,
+        conversationHistory = historyBeforeUser,
+      )
+      _uiState.update { st ->
+        st.copy(
+          messages = st.messages + offlineMsg,
+          isLoading = false,
+          statusMessage = null,
+          errorMessage = null,
+          lastFailedQuery = null,
+          usedMantras = offlineMsg.generatedMantra?.let { st.usedMantras + it } ?: st.usedMantras,
+        )
+      }
+      return
+    }
+
+    // Seguridad inmediata antes de salir a la nube
+    val (localRedFlag, localSafetyAlert) = TherapeuticAiAssistant.detectSafetyAlert(query)
+    if (localRedFlag && !localSafetyAlert.isNullOrBlank()) {
+      val offlineSafetyMsg = TherapeuticAiAssistant.processUserQuery(
+        query = query,
+        recentMantras = _uiState.value.usedMantras,
+        conversationHistory = historyBeforeUser,
+      )
+      _uiState.update { st ->
+        st.copy(
+          messages = st.messages + offlineSafetyMsg,
+          isLoading = false,
+          statusMessage = null,
+        )
+      }
+      return
+    }
+
+    if (!isApiKeyConfigured()) {
+      _uiState.update {
+        it.copy(
+          isLoading = false,
+          statusMessage = null,
+          errorMessage = "Falta configurar GEMINI_API_KEY en el panel de Secrets para usar Gemini en la nube sin App Check. Puedes usar el Motor Experto Offline ahora mismo.",
+          lastFailedQuery = query,
+        )
+      }
       return
     }
 
@@ -199,12 +231,12 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
       _uiState.update {
         it.copy(
           isLoading = true,
-          statusMessage = "Diseñando protocolo multifase con Gemini...",
+          statusMessage = "Conversando con Gemini en la nube...",
         )
       }
       try {
         val recentMantras = _uiState.value.usedMantras.takeLastSafe(8)
-        val prompt = buildPrompt(query, recentMantras)
+        val prompt = buildPrompt(query, recentMantras, historyBeforeUser)
         val jsonString = runWithFallback { model ->
           val response = model.generateContent(prompt)
           response.text.orEmpty()
@@ -232,7 +264,7 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
           it.copy(
             isLoading = false,
             statusMessage = null,
-            errorMessage = "La conexión con Gemini tardó demasiado. Puedes reintentar o usar el motor multifase offline.",
+            errorMessage = "La conexión con Gemini tardó demasiado. Puedes reintentar o usar el Motor Experto Offline.",
             lastFailedQuery = query,
           )
         }
@@ -267,18 +299,30 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
   private fun Set<String>.takeLastSafe(n: Int): List<String> =
     if (size <= n) toList() else toList().takeLast(n)
 
-  private fun buildPrompt(query: String, recentMantras: List<String>): String =
+  private fun buildPrompt(
+    query: String,
+    recentMantras: List<String>,
+    history: List<ChatMessage>,
+  ): String =
     buildString {
-      append("Eres el diseñador experto en psicoacústica, naturopatía complementaria, frecuencias de Solfeggio, armónicas y entrenamiento EEG de la app Tuta Killa Chakras.\n")
-      append("Diseña SIEMPRE un protocolo multifase de EXACTAMENTE 4 etapas: Entrada, Núcleo 1, Núcleo 2 y Cierre.\n")
-      append("Cada etapa usa un ÚNICO modo de audio independiente: PURE_TONE, BINAURAL o EIGHT_D.\n")
-      append("Responde ÚNICAMENTE con un objeto JSON válido (sin markdown ni texto adicional) que siga esta estructura:\n")
-      append(jsonSchemaInstruction)
-      append("\n\nConsulta del usuario/consultante: \"$query\"\n")
+      val recentTurns = history.filter { it.id != "greeting_0" }.takeLast(6)
+      if (recentTurns.isNotEmpty()) {
+        append("Contexto reciente de la conversación:\n")
+        recentTurns.forEach { msg ->
+          val role = if (msg.sender == MessageSender.USER) "Consultante" else "Asistente"
+          val summaryLine = msg.recommendedProtocol?.let {
+            " [Protocolo previo: ${it.title}, ${it.durationMinutes} min]"
+          } ?: ""
+          append("- $role: ${msg.text.take(220).replace('\n', ' ')}$summaryLine\n")
+        }
+        append("\n")
+      }
+      append("Mensaje actual del consultante: \"$query\"\n")
       if (recentMantras.isNotEmpty()) {
         append("Mantras ya usados recientemente (NO repetir ni parafrasear):\n")
         recentMantras.forEach { append("- $it\n") }
       }
+      append("\nRecuerda responder ÚNICAMENTE con el objeto JSON válido siguiendo el esquema indicado.")
     }
 
   private suspend fun <T> runWithFallback(
@@ -299,6 +343,42 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
 
   private fun parseGeminiResponse(query: String, rawJson: String): ChatMessage {
     val json = JSONObject(rawJson)
+    val responseType = json.optString("responseType", "PROTOCOL").uppercase().trim()
+    val assistantMessage = json.optString("assistantMessage", "").trim()
+
+    val (localRedFlag, localSafetyAlert) = TherapeuticAiAssistant.detectSafetyAlert(query)
+    val aiRedFlag = json.optBoolean("isRedFlag", false) || responseType == "RED_FLAG"
+    val isRedFlag = aiRedFlag || localRedFlag
+    val safetyAlertRaw = json.optString("safetyAlert", "").trim()
+    val safetyAlert =
+      when {
+        isRedFlag && safetyAlertRaw.isNotBlank() -> safetyAlertRaw
+        isRedFlag && !localSafetyAlert.isNullOrBlank() -> localSafetyAlert
+        else -> null
+      }
+
+    if (isRedFlag || responseType == "CONVERSATION" || responseType == "REJECT_ABSURD") {
+      val fallbackText = when {
+        isRedFlag ->
+          "He leído con suma atención tu mensaje: *\"$query\"*.\n\n⚠️ **Prioridad de Cuidado:**\n${safetyAlert ?: "Por los síntomas descritos, busca atención médica presencial o apoyo de urgencias de inmediato."}"
+        responseType == "REJECT_ABSURD" ->
+          "No identifiqué una molestia o necesidad de bienestar humano válida en *\"$query\"*. Cuéntame qué sientes tú (por ejemplo: insomnio, ansiedad, dolor muscular o de cabeza) para diseñar tu sesión."
+        else ->
+          "Aquí estoy para acompañarte. Cuéntame cómo te sientes hoy o qué síntoma físico, emocional o de descanso deseas trabajar."
+      }
+      return ChatMessage(
+        id = "gemini_${System.currentTimeMillis()}",
+        sender = MessageSender.AI_EXPERT,
+        text = assistantMessage.ifBlank { fallbackText },
+        recommendedProtocol = null,
+        generatedMantra = null,
+        source = AiResponseSource.GEMINI_CLOUD,
+        safetyAlert = safetyAlert,
+        isRedFlag = isRedFlag,
+        rationale = if (isRedFlag) "Protocolo omitido por prioridad clínica de seguridad." else null,
+      )
+    }
+
     val title = json.optString("title", "Protocolo Multifase Personalizado").ifBlank { "Protocolo Multifase Personalizado" }
     val emoji = json.optString("emoji", "✨").ifBlank { "✨" }
     val category = runCatching {
@@ -311,17 +391,6 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
     val mainMantra = json.optString("mantra", "Respiro profundo y regreso a mi centro de paz.").ifBlank {
       "Respiro profundo y regreso a mi centro de paz."
     }
-
-    val (localRedFlag, localSafetyAlert) = TherapeuticAiAssistant.detectSafetyAlert(query)
-    val aiRedFlag = json.optBoolean("isRedFlag", false)
-    val isRedFlag = aiRedFlag || localRedFlag
-    val safetyAlertRaw = json.optString("safetyAlert", "").trim()
-    val safetyAlert =
-      when {
-        isRedFlag && safetyAlertRaw.isNotBlank() -> safetyAlertRaw
-        isRedFlag && !localSafetyAlert.isNullOrBlank() -> localSafetyAlert
-        else -> null
-      }
 
     val phasesArray = json.optJSONArray("phases")
     val parsedPhases = buildList {
@@ -360,12 +429,27 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
       }
     }
 
+    if (parsedPhases.isEmpty()) {
+      return ChatMessage(
+        id = "gemini_${System.currentTimeMillis()}",
+        sender = MessageSender.AI_EXPERT,
+        text = assistantMessage.ifBlank {
+          "Entiendo tu mensaje (*\"$query\"*). Cuéntame un poco más sobre cómo te sientes para diseñar las 4 fases exactas."
+        },
+        recommendedProtocol = null,
+        generatedMantra = null,
+        source = AiResponseSource.GEMINI_CLOUD,
+        safetyAlert = safetyAlert,
+        isRedFlag = false,
+      )
+    }
+
     val safePhases =
       if (parsedPhases.size >= 2) {
         parsedPhases
       } else {
         TherapeuticAiAssistant.processUserQuery(query, _uiState.value.usedMantras)
-          .recommendedProtocol?.multiPhaseSteps.orEmpty()
+          .recommendedProtocol?.multiPhaseSteps ?: parsedPhases
       }
 
     val corePhase = safePhases.getOrNull(1) ?: safePhases.firstOrNull()
@@ -394,18 +478,22 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
     )
 
     val text = buildString {
-      append("He analizado tu pedido: *\"$query\"* con **Gemini** y diseñé un **protocolo multifase de ${safePhases.size} etapas** ($totalMin min) con modos de audio independientes.\n\n")
+      if (assistantMessage.isNotBlank()) {
+        append("$assistantMessage\n\n")
+      } else {
+        append("He analizado con atención tu pedido: *\"$query\"*.\n\n")
+      }
       if (!safetyAlert.isNullOrBlank()) {
         append("⚠️ **Seguridad prioritaria:** $safetyAlert\n\n")
       }
       append("**$emoji $title**\n")
       append("• **Criterio psicoacústico:** $rationale\n")
       append("• **Beneficio esperado:** $benefits\n\n")
-      append("🎼 **Secuencia de fases:**\n")
+      append("🎼 **Secuencia de fases ($totalMin min):**\n")
       safePhases.forEachIndexed { idx, p ->
         append("${idx + 1}. **${p.phaseTitle}** (${p.durationMinutes} min): ${p.soundSpecLabel()} — ${p.purpose}\n")
       }
-      append("\n✨ **Mantra Único para Esta Sesión:**\n\"$mainMantra\"\n\n")
+      append("\n💎 **Afirmación / Mantra Guía:**\n\"$mainMantra\"\n\n")
       append("Pulsa **Siguiente · Configurar tratamiento** para revisar las fases, grabar tu voz o enviarlo por QR.")
     }
 

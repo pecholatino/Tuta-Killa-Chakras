@@ -212,22 +212,28 @@ fun AsistenteTerapeuticoScreen(
         }
       }
 
-      // Mode selector pills (Hybrid Gemini disabled/opaque vs IA Experta Offline)
+      // Mode selector pills (IA Híbrida Gemini sin App Check vs IA Experta Offline)
       Row(
         modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        // Pestaña IA Híbrida (Gemini) desactivada momentáneamente y opaca
+        val cloudSelected = aiState.useCloudAi
+        val offlineSelected = !aiState.useCloudAi
+
         Surface(
           modifier =
             Modifier
               .weight(1f)
               .minimumInteractiveComponentSize()
               .clip(RoundedCornerShape(12.dp))
+              .clickable(enabled = !aiState.isLoading) { onToggleCloudMode(true) }
               .testTag("btn_ai_mode_cloud"),
           shape = RoundedCornerShape(12.dp),
-          color = DeepNightCard.copy(alpha = 0.40f),
-          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+          color = if (cloudSelected) Color(0xFF4C1D95).copy(alpha = 0.55f) else DeepNightCard.copy(alpha = 0.72f),
+          border = BorderStroke(
+            width = if (cloudSelected) 1.5.dp else 1.dp,
+            color = if (cloudSelected) Color(0xFFC4B5FD) else Color(0xFFA78BFA).copy(alpha = 0.35f),
+          ),
         ) {
           Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -236,33 +242,35 @@ fun AsistenteTerapeuticoScreen(
           ) {
             Icon(
               imageVector = Icons.Rounded.Cloud,
-              contentDescription = null,
-              tint = MutedLavender.copy(alpha = 0.45f),
+              contentDescription = "Activar IA Híbrida Gemini",
+              tint = if (cloudSelected) Color(0xFFE9D5FF) else MutedLavender.copy(alpha = 0.8f),
               modifier = Modifier.size(15.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-              text = "IA Híbrida (Pausa)",
+              text = "IA Híbrida · Gemini",
               fontSize = 11.5.sp,
-              fontWeight = FontWeight.Medium,
-              color = MutedLavender.copy(alpha = 0.45f),
+              fontWeight = if (cloudSelected) FontWeight.Bold else FontWeight.Medium,
+              color = if (cloudSelected) Color.White else MutedLavender.copy(alpha = 0.85f),
               maxLines = 1,
             )
           }
         }
 
-        // Pestaña IA Experta Offline activa
         Surface(
           modifier =
             Modifier
               .weight(1f)
               .minimumInteractiveComponentSize()
               .clip(RoundedCornerShape(12.dp))
-              .clickable { onToggleCloudMode(false) }
+              .clickable(enabled = !aiState.isLoading) { onToggleCloudMode(false) }
               .testTag("btn_ai_mode_offline"),
           shape = RoundedCornerShape(12.dp),
-          color = Color(0xFF0F766E).copy(alpha = 0.45f),
-          border = BorderStroke(1.5.dp, Color(0xFF5EEAD4)),
+          color = if (offlineSelected) Color(0xFF0F766E).copy(alpha = 0.45f) else DeepNightCard.copy(alpha = 0.72f),
+          border = BorderStroke(
+            width = if (offlineSelected) 1.5.dp else 1.dp,
+            color = if (offlineSelected) Color(0xFF5EEAD4) else Color(0xFF5EEAD4).copy(alpha = 0.25f),
+          ),
         ) {
           Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -271,16 +279,16 @@ fun AsistenteTerapeuticoScreen(
           ) {
             Icon(
               imageVector = Icons.Rounded.CloudOff,
-              contentDescription = null,
-              tint = Color(0xFF99F6E4),
+              contentDescription = "Activar IA Experta Offline",
+              tint = if (offlineSelected) Color(0xFF99F6E4) else MutedLavender.copy(alpha = 0.8f),
               modifier = Modifier.size(15.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
               text = "IA Experta Offline",
               fontSize = 11.5.sp,
-              fontWeight = FontWeight.Bold,
-              color = Color.White,
+              fontWeight = if (offlineSelected) FontWeight.Bold else FontWeight.Medium,
+              color = if (offlineSelected) Color.White else MutedLavender.copy(alpha = 0.85f),
               maxLines = 1,
             )
           }
