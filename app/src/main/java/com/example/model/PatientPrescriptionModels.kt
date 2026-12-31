@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import java.util.zip.Deflater
 import java.util.zip.Inflater
+import org.json.JSONArray
 import org.json.JSONObject
 
 enum class RecommendedProgramType {
@@ -20,6 +21,18 @@ enum class PrescriptionSourceTab(val label: String) {
   TUTA_KILLA("Tuta Killa"),
 }
 
+data class RxPhaseStep(
+  val phaseTitle: String,
+  val carrierHz: Double,
+  val audioStyle: ChakraAudioStyle,
+  val beatHz: Double = 7.83,
+  val spatial8DSpeed: Spatial8DSpeed = Spatial8DSpeed.SLOW,
+  val durationMinutes: Int,
+  val lightColorHex: String = "",
+  val purpose: String = "",
+  val mantra: String = "",
+)
+
 data class PatientPrescription(
   val rxId: String,
   val patientName: String,
@@ -29,6 +42,7 @@ data class PatientPrescription(
   val programType: RecommendedProgramType,
   val frequencyId: String = "chakra_528",
   val customCarrierHz: Double = 0.0,
+  val customBeatHz: Double = 0.0,
   val vitalJourneyMode: VitalJourneyMode = VitalJourneyMode.SEVEN_CHAKRAS_ASC,
   val tutaKillaSession: SessionType = SessionType.SUENIO,
   val audioStyle: ChakraAudioStyle = ChakraAudioStyle.SOLFEGGIO_BINAURAL,
@@ -39,6 +53,9 @@ data class PatientPrescription(
   val mantraTitle: String = "",
   val mantraText: String = "",
   val guidanceNote: String = "",
+  val lightColorHex: String = "",
+  val emoji: String = "",
+  val multiPhaseSteps: List<RxPhaseStep> = emptyList(),
   val totalDoses: Int = 5,
   val validDays: Int = 0, // 0 = únicamente por número de dosis
   val issuedAtMs: Long = System.currentTimeMillis(),
@@ -60,48 +77,62 @@ data class PatientPrescription(
   val requiresHeadphones: Boolean
     get() =
       programType == RecommendedProgramType.TUTA_KILLA ||
-        audioStyle != ChakraAudioStyle.PURE_SOLFEGGIO
+        if (multiPhaseSteps.size >= 2) {
+          multiPhaseSteps.any { it.audioStyle != ChakraAudioStyle.PURE_SOLFEGGIO }
+        } else {
+          audioStyle != ChakraAudioStyle.PURE_SOLFEGGIO
+        }
 
   val effectiveDurationMinutes: Int
     get() =
-      when (programType) {
-        RecommendedProgramType.TUTA_KILLA -> tutaKillaSession.durationMinutes
-        RecommendedProgramType.VITAL_HARMONY ->
-          vitalJourneyMode.sequence().size * durationMinutes.coerceIn(1, 5)
-        RecommendedProgramType.CHAKRA -> durationMinutes.coerceIn(1, 60)
+      if (multiPhaseSteps.size >= 2) {
+        multiPhaseSteps.sumOf { it.durationMinutes.coerceIn(1, 30) }.coerceIn(1, 60)
+      } else {
+        when (programType) {
+          RecommendedProgramType.TUTA_KILLA -> tutaKillaSession.durationMinutes
+          RecommendedProgramType.VITAL_HARMONY ->
+            vitalJourneyMode.sequence().size * durationMinutes.coerceIn(1, 5)
+          RecommendedProgramType.CHAKRA -> durationMinutes.coerceIn(1, 60)
+        }
       }
 
   val technicalSummary: String
     get() =
-      when (programType) {
-        RecommendedProgramType.TUTA_KILLA ->
-          "${tutaKillaSession.title} • ${tutaKillaSession.durationMinutes} min • Binaural progresivo"
-        RecommendedProgramType.VITAL_HARMONY -> {
-          val count = vitalJourneyMode.sequence().size
-          val perChakra = durationMinutes.coerceIn(1, 5)
-          val styleLabel =
-            when (audioStyle) {
-              ChakraAudioStyle.PURE_SOLFEGGIO -> "Solfeggio Puro"
-              ChakraAudioStyle.SOLFEGGIO_BINAURAL -> binauralPreset.label
-              ChakraAudioStyle.SOLFEGGIO_8D -> "8D ${spatial8DSpeed.label}"
-            }
-          "$count Chakras (${perChakra}m c/u) • ${count * perChakra} min • $styleLabel"
-        }
-        RecommendedProgramType.CHAKRA -> {
-          val styleLabel =
-            when (audioStyle) {
-              ChakraAudioStyle.PURE_SOLFEGGIO -> "Tono Puro"
-              ChakraAudioStyle.SOLFEGGIO_BINAURAL -> binauralPreset.label
-              ChakraAudioStyle.SOLFEGGIO_8D -> "8D ${spatial8DSpeed.label}"
-            }
-          val hzLabel =
-            if (customCarrierHz >= 40.0) {
-              "${formatHz(customCarrierHz)} Hz"
-            } else {
-              val freq = ChakraCatalog.findById(frequencyId)
-              "${freq.hz} Hz (${freq.spanishName})"
-            }
-          "$hzLabel • ${durationMinutes.coerceIn(1, 60)} min • $styleLabel"
+      if (multiPhaseSteps.size >= 2) {
+        "${multiPhaseSteps.size} fases independientes • $effectiveDurationMinutes min"
+      } else {
+        when (programType) {
+          RecommendedProgramType.TUTA_KILLA ->
+            "${tutaKillaSession.title} • ${tutaKillaSession.durationMinutes} min • Binaural progresivo"
+          RecommendedProgramType.VITAL_HARMONY -> {
+            val count = vitalJourneyMode.sequence().size
+            val perChakra = durationMinutes.coerceIn(1, 5)
+            val styleLabel =
+              when (audioStyle) {
+                ChakraAudioStyle.PURE_SOLFEGGIO -> "Solfeggio Puro"
+                ChakraAudioStyle.SOLFEGGIO_BINAURAL ->
+                  if (customBeatHz > 0.0) "Binaural ${formatHz(customBeatHz)} Hz" else binauralPreset.label
+                ChakraAudioStyle.SOLFEGGIO_8D -> "8D ${spatial8DSpeed.label}"
+              }
+            "$count Chakras (${perChakra}m c/u) • ${count * perChakra} min • $styleLabel"
+          }
+          RecommendedProgramType.CHAKRA -> {
+            val styleLabel =
+              when (audioStyle) {
+                ChakraAudioStyle.PURE_SOLFEGGIO -> "Tono Puro"
+                ChakraAudioStyle.SOLFEGGIO_BINAURAL ->
+                  if (customBeatHz > 0.0) "Binaural ${formatHz(customBeatHz)} Hz" else binauralPreset.label
+                ChakraAudioStyle.SOLFEGGIO_8D -> "8D ${spatial8DSpeed.label}"
+              }
+            val hzLabel =
+              if (customCarrierHz >= 40.0) {
+                "${formatHz(customCarrierHz)} Hz"
+              } else {
+                val freq = ChakraCatalog.findById(frequencyId)
+                "${freq.hz} Hz (${freq.spanishName})"
+              }
+            "$hzLabel • ${durationMinutes.coerceIn(1, 60)} min • $styleLabel"
+          }
         }
       }
 }
@@ -218,15 +249,27 @@ object PatientPrescriptionCodec {
     return "$PREFIX$bodyPart"
   }
 
-  fun toJson(p: PatientPrescription): JSONObject =
-    JSONObject().apply {
+  fun toJson(p: PatientPrescription): JSONObject {
+    val resolvedFid =
+      if (
+        p.programType == RecommendedProgramType.CHAKRA &&
+          p.customCarrierHz >= 40.0 &&
+          p.frequencyId == "chakra_528"
+      ) {
+        ChakraCatalog.findIdForHzOrNull(p.customCarrierHz) ?: p.frequencyId
+      } else {
+        p.frequencyId
+      }
+    return JSONObject().apply {
       put("id", p.rxId)
       put("pn", p.patientName.take(28))
       put("tn", p.therapistName.take(36))
       put("tw", p.therapistWhatsapp.filter { it.isDigit() }.take(18))
-      put("ti", p.title.take(48))
+      put("ti", p.title.take(96))
       put("pt", p.programType.ordinal)
-      put("fid", p.frequencyId)
+      put("fid", resolvedFid)
+      if (p.customCarrierHz >= 40.0) put("chz", p.customCarrierHz)
+      if (p.customBeatHz > 0.0) put("bhz", p.customBeatHz)
       put("vj", p.vitalJourneyMode.ordinal)
       put("tk", p.tutaKillaSession.ordinal)
       put("as", p.audioStyle.ordinal)
@@ -234,13 +277,38 @@ object PatientPrescriptionCodec {
       put("sp", p.spatial8DSpeed.ordinal)
       put("du", p.durationMinutes)
       put("vr", p.voiceRepeatSeconds)
-      put("mt", p.mantraTitle.take(42))
-      put("mx", p.mantraText.take(200))
-      put("gn", p.guidanceNote.take(140))
+      put("mt", p.mantraTitle.take(48))
+      put("mx", p.mantraText.take(220))
+      put("gn", p.guidanceNote.take(260))
+      if (p.lightColorHex.isNotBlank()) put("lc", p.lightColorHex.take(12))
+      if (p.emoji.isNotBlank()) put("em", p.emoji.take(8))
+      if (p.multiPhaseSteps.size >= 2) {
+        put(
+          "mp",
+          JSONArray().apply {
+            p.multiPhaseSteps.forEach { step ->
+              put(
+                JSONObject().apply {
+                  put("ti", step.phaseTitle.take(32))
+                  put("hz", step.carrierHz)
+                  put("as", step.audioStyle.ordinal)
+                  put("bh", step.beatHz)
+                  put("sp", step.spatial8DSpeed.ordinal)
+                  put("du", step.durationMinutes.coerceIn(1, 30))
+                  if (step.lightColorHex.isNotBlank()) put("lc", step.lightColorHex.take(12))
+                  if (step.purpose.isNotBlank()) put("pu", step.purpose.take(90))
+                  if (step.mantra.isNotBlank()) put("mx", step.mantra.take(120))
+                }
+              )
+            }
+          },
+        )
+      }
       put("ds", p.totalDoses.coerceIn(1, 90))
       put("vd", p.validDays.coerceIn(0, 365))
       put("ts", p.issuedAtMs)
     }
+  }
 
   fun fromJson(obj: JSONObject): PatientPrescription {
     val ptIdx = obj.optInt("pt", 0).coerceIn(0, RecommendedProgramType.entries.lastIndex)
@@ -249,6 +317,32 @@ object PatientPrescriptionCodec {
     val asIdx = obj.optInt("as", 1).coerceIn(0, ChakraAudioStyle.entries.lastIndex)
     val bpIdx = obj.optInt("bp", 1).coerceIn(0, BinauralWavePreset.entries.lastIndex)
     val spIdx = obj.optInt("sp", 1).coerceIn(0, Spatial8DSpeed.entries.lastIndex)
+    val mpArr = obj.optJSONArray("mp")
+    val parsedSteps =
+      if (mpArr != null && mpArr.length() >= 2) {
+        buildList {
+          for (i in 0 until mpArr.length()) {
+            val sObj = mpArr.optJSONObject(i) ?: continue
+            val sAsIdx = sObj.optInt("as", 1).coerceIn(0, ChakraAudioStyle.entries.lastIndex)
+            val sSpIdx = sObj.optInt("sp", 0).coerceIn(0, Spatial8DSpeed.entries.lastIndex)
+            add(
+              RxPhaseStep(
+                phaseTitle = sObj.optString("ti", "Fase ${i + 1}"),
+                carrierHz = sObj.optDouble("hz", 528.0).coerceIn(40.0, 1200.0),
+                audioStyle = ChakraAudioStyle.entries[sAsIdx],
+                beatHz = sObj.optDouble("bh", 7.83).coerceIn(0.5, 45.0),
+                spatial8DSpeed = Spatial8DSpeed.entries[sSpIdx],
+                durationMinutes = sObj.optInt("du", 4).coerceIn(1, 30),
+                lightColorHex = sObj.optString("lc", ""),
+                purpose = sObj.optString("pu", ""),
+                mantra = sObj.optString("mx", ""),
+              )
+            )
+          }
+        }
+      } else {
+        emptyList()
+      }
     return PatientPrescription(
       rxId = obj.optString("id", "").ifBlank { "RX000001" },
       patientName = obj.optString("pn", ""),
@@ -258,6 +352,7 @@ object PatientPrescriptionCodec {
       programType = RecommendedProgramType.entries[ptIdx],
       frequencyId = obj.optString("fid", "chakra_528"),
       customCarrierHz = obj.optDouble("chz", 0.0),
+      customBeatHz = obj.optDouble("bhz", 0.0),
       vitalJourneyMode = VitalJourneyMode.entries[vjIdx],
       tutaKillaSession = SessionType.entries[tkIdx],
       audioStyle = ChakraAudioStyle.entries[asIdx],
@@ -268,6 +363,9 @@ object PatientPrescriptionCodec {
       mantraTitle = obj.optString("mt", ""),
       mantraText = obj.optString("mx", ""),
       guidanceNote = obj.optString("gn", ""),
+      lightColorHex = obj.optString("lc", ""),
+      emoji = obj.optString("em", ""),
+      multiPhaseSteps = parsedSteps,
       totalDoses = obj.optInt("ds", 5).coerceIn(1, 90),
       validDays = obj.optInt("vd", 0).coerceIn(0, 365),
       issuedAtMs = obj.optLong("ts", System.currentTimeMillis()),

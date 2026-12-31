@@ -245,13 +245,25 @@ fun ProtocolSessionScreen(
                   color = MoonGold,
                   textAlign = TextAlign.Center,
                 )
+                val effectiveRequiresHeadphones =
+                  if (config.multiPhaseSteps.size >= 2) {
+                    config.multiPhaseSteps.any { it.soundMode.requiresHeadphones }
+                  } else {
+                    config.soundMode.requiresHeadphones
+                  }
+                val badgeLabel =
+                  if (config.multiPhaseSteps.size >= 2 && effectiveRequiresHeadphones) {
+                    "🎧 Usar audífonos (multifase)"
+                  } else {
+                    config.soundMode.badgeText
+                  }
                 Surface(
                   shape = CircleShape,
                   color = NightIndigoBg,
                   border = BorderStroke(1.dp, config.lightColor.copy(alpha = 0.55f)),
                 ) {
                   Text(
-                    text = config.soundMode.badgeText,
+                    text = badgeLabel,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = CreamText,

@@ -393,6 +393,9 @@ fun TutaKillaApp(
                   programType = RecommendedProgramType.TUTA_KILLA,
                   tutaKillaSession = activeSession,
                   durationMinutes = activeSession.durationMinutes,
+                  emoji = activeSession.emoji,
+                  mantraTitle = "Mantra del día",
+                  mantraText = com.example.model.TutaKillaAffirmations.forToday(activeSession).text,
                   totalDoses = 7,
                   validDays = 15,
                 ),
@@ -702,6 +705,10 @@ fun TutaKillaApp(
               com.example.model.OrbitSpeed.HARMONIC -> Spatial8DSpeed.MEDIUM
               com.example.model.OrbitSpeed.ACTIVE -> Spatial8DSpeed.DYNAMIC
             }
+          val selectedLight =
+            com.example.model.SolfeggioCatalog.customLightColors.firstOrNull {
+              it.key == customGenState.selectedLightKey
+            }
           patientPlanDraft =
             PatientPlanDraft(
               sourceTab = PrescriptionSourceTab.QUICK_BASE,
@@ -714,11 +721,18 @@ fun TutaKillaApp(
                   therapistWhatsapp = therapistSummary.therapistWhatsapp,
                   title = "Frecuencia ${com.example.model.formatHz(customGenState.carrierHz)} Hz",
                   programType = RecommendedProgramType.CHAKRA,
+                  frequencyId = com.example.model.ChakraCatalog.findIdForHzOrNull(customGenState.carrierHz) ?: "chakra_528",
                   customCarrierHz = customGenState.carrierHz,
+                  customBeatHz = if (style == ChakraAudioStyle.SOLFEGGIO_BINAURAL) customGenState.beatHz else 0.0,
                   audioStyle = style,
                   binauralPreset = preset,
                   spatial8DSpeed = speed,
                   durationMinutes = customGenState.durationMinutes,
+                  mantraTitle = "Decreto de sesión",
+                  mantraText = "Respiro lento y permito que esta vibración me acompañe en calma y bienestar.",
+                  guidanceNote = style.subtitle.take(260),
+                  lightColorHex = selectedLight?.hex.orEmpty(),
+                  emoji = "🎛️",
                   totalDoses = 7,
                   validDays = 15,
                 ),
@@ -803,7 +817,51 @@ fun TutaKillaApp(
             val preset =
               BinauralWavePreset.entries.minByOrNull { kotlin.math.abs(it.beatHz - cfg.beatHz) }
                 ?: BinauralWavePreset.THETA
+            val speed =
+              when (cfg.orbitSpeed) {
+                com.example.model.OrbitSpeed.SLOW -> Spatial8DSpeed.SLOW
+                com.example.model.OrbitSpeed.HARMONIC -> Spatial8DSpeed.MEDIUM
+                com.example.model.OrbitSpeed.ACTIVE -> Spatial8DSpeed.DYNAMIC
+              }
             val isJourney = cfg.journeySteps.isNotEmpty()
+            val rxPhases =
+              cfg.multiPhaseSteps.map { step ->
+                val stepStyle =
+                  when (step.soundMode) {
+                    SoundMode.PURE_TONE -> ChakraAudioStyle.PURE_SOLFEGGIO
+                    SoundMode.BINAURAL -> ChakraAudioStyle.SOLFEGGIO_BINAURAL
+                    SoundMode.EIGHT_D -> ChakraAudioStyle.SOLFEGGIO_8D
+                  }
+                val stepSpeed =
+                  when (step.orbitSpeed) {
+                    com.example.model.OrbitSpeed.SLOW -> Spatial8DSpeed.SLOW
+                    com.example.model.OrbitSpeed.HARMONIC -> Spatial8DSpeed.MEDIUM
+                    com.example.model.OrbitSpeed.ACTIVE -> Spatial8DSpeed.DYNAMIC
+                  }
+                com.example.model.RxPhaseStep(
+                  phaseTitle = step.phaseTitle,
+                  carrierHz = step.carrierHz,
+                  audioStyle = stepStyle,
+                  beatHz = step.beatHz,
+                  spatial8DSpeed = stepSpeed,
+                  durationMinutes = step.durationMinutes,
+                  lightColorHex = step.lightColorHex,
+                  purpose = step.purpose,
+                  mantra = step.mantra,
+                )
+              }
+            val effectiveStyle =
+              when {
+                rxPhases.size >= 2 && rxPhases.any { it.audioStyle == ChakraAudioStyle.SOLFEGGIO_8D } ->
+                  ChakraAudioStyle.SOLFEGGIO_8D
+                rxPhases.size >= 2 && rxPhases.any { it.audioStyle == ChakraAudioStyle.SOLFEGGIO_BINAURAL } ->
+                  ChakraAudioStyle.SOLFEGGIO_BINAURAL
+                else -> style
+              }
+            val effectiveCarrierHz =
+              if (isJourney) 0.0
+              else if (rxPhases.size >= 2) rxPhases.first().carrierHz
+              else cfg.carrierHz
             patientPlanDraft =
               PatientPlanDraft(
                 sourceTab = if (isJourney) PrescriptionSourceTab.VITAL_HARMONY else PrescriptionSourceTab.QUICK_BASE,
@@ -816,12 +874,21 @@ fun TutaKillaApp(
                     therapistWhatsapp = therapistSummary.therapistWhatsapp,
                     title = cfg.title,
                     programType = if (isJourney) RecommendedProgramType.VITAL_HARMONY else RecommendedProgramType.CHAKRA,
-                    customCarrierHz = if (isJourney) 0.0 else cfg.carrierHz,
-                    audioStyle = style,
+                    frequencyId =
+                      if (isJourney) "chakra_528"
+                      else com.example.model.ChakraCatalog.findIdForHzOrNull(effectiveCarrierHz) ?: "chakra_528",
+                    customCarrierHz = effectiveCarrierHz,
+                    customBeatHz = if (effectiveStyle == ChakraAudioStyle.SOLFEGGIO_BINAURAL) cfg.beatHz else 0.0,
+                    audioStyle = effectiveStyle,
                     binauralPreset = preset,
+                    spatial8DSpeed = speed,
                     durationMinutes = if (isJourney) cfg.minutesPerStep else cfg.durationMinutes,
+                    mantraTitle = if (rxPhases.size >= 2) "Mantra terapéutico" else "Mantra del tratamiento",
                     mantraText = cfg.affirmationText,
-                    guidanceNote = cfg.guideNote.take(140),
+                    guidanceNote = cfg.guideNote.take(260),
+                    lightColorHex = cfg.lightColorHex,
+                    emoji = cfg.emoji,
+                    multiPhaseSteps = rxPhases,
                     totalDoses = 7,
                     validDays = 15,
                   ),
@@ -960,6 +1027,8 @@ fun TutaKillaApp(
                   binauralPreset = vitalConfig.binauralPreset,
                   spatial8DSpeed = vitalConfig.spatial8DSpeed,
                   durationMinutes = vitalConfig.minutesPerChakra,
+                  emoji = vitalConfig.journeyMode.emoji,
+                  guidanceNote = vitalConfig.journeyMode.subtitle.take(260),
                   totalDoses = 7,
                   validDays = 15,
                 ),
@@ -1143,6 +1212,9 @@ fun TutaKillaApp(
                   voiceRepeatSeconds = chakraConfig.voiceRepeatSeconds,
                   mantraTitle = selectedMantra.title,
                   mantraText = selectedMantra.text,
+                  guidanceNote = f.purpose.take(260),
+                  lightColorHex = f.hexColor,
+                  emoji = f.emoji,
                   totalDoses = 7,
                   validDays = 15,
                 ),

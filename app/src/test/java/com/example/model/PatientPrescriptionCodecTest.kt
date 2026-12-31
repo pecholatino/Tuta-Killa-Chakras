@@ -55,7 +55,7 @@ class PatientPrescriptionCodecTest {
         title = "Armonización Chakra Corazón",
         programType = RecommendedProgramType.CHAKRA,
         frequencyId = "chakra_639",
-        customCarrierHz = 528.0, // Should NOT leak "chz" into JSON
+        customCarrierHz = 0.0,
         vitalJourneyMode = VitalJourneyMode.FULL_SOLFEGGIO_9,
         tutaKillaSession = SessionType.ESTRES,
         audioStyle = ChakraAudioStyle.SOLFEGGIO_8D,
@@ -92,7 +92,7 @@ class PatientPrescriptionCodecTest {
     val tkpSig = LicenseCrypto.hmacHex("ICRX1|$payloadB64").take(12).uppercase()
     assertNotEquals(tkpSig, sig)
 
-    // Independent zlib inflate + exact 20 JSON keys check
+    // Independent zlib inflate + exact base 20 JSON keys when optional extras are omitted
     val compressed = Base64.getUrlDecoder().decode(payloadB64)
     val json = JSONObject(independentInflate(compressed))
     val expectedKeys =
@@ -131,6 +131,58 @@ class PatientPrescriptionCodecTest {
     // Tampered signature must be rejected
     val tampered = token.dropLast(1) + if (token.last() == 'A') 'B' else 'A'
     assertTrue(PatientPrescriptionCodec.decode(tampered) is PatientPrescriptionCodec.DecodeOutcome.TamperedOrWrongKey)
+  }
+
+  @Test
+  fun icrx1SerializesCustomFrequencyBeatLightAndMultiPhaseSteps() {
+    val customRx =
+      PatientPrescription(
+        rxId = "RX777777",
+        patientName = "Luis",
+        therapistName = "Centro Sol",
+        therapistWhatsapp = "593991112222",
+        title = "Frecuencia 432 Hz + Gamma",
+        programType = RecommendedProgramType.CHAKRA,
+        customCarrierHz = 432.0,
+        customBeatHz = 40.0,
+        audioStyle = ChakraAudioStyle.SOLFEGGIO_BINAURAL,
+        durationMinutes = 25,
+        lightColorHex = "#40E0D0",
+        emoji = "🎛️",
+        multiPhaseSteps =
+          listOf(
+            RxPhaseStep(
+              phaseTitle = "Calma Inicial",
+              carrierHz = 174.0,
+              audioStyle = ChakraAudioStyle.PURE_SOLFEGGIO,
+              durationMinutes = 5,
+              lightColorHex = "#D96B27",
+              purpose = "Soltar tensión",
+            ),
+            RxPhaseStep(
+              phaseTitle = "Enfoque 432 Hz",
+              carrierHz = 432.0,
+              audioStyle = ChakraAudioStyle.SOLFEGGIO_BINAURAL,
+              beatHz = 40.0,
+              durationMinutes = 10,
+              lightColorHex = "#40E0D0",
+              purpose = "Claridad mental",
+            ),
+          ),
+      )
+
+    val token = PatientPrescriptionCodec.encode(customRx)
+    val decoded = PatientPrescriptionCodec.decode(token)
+    assertTrue(decoded is PatientPrescriptionCodec.DecodeOutcome.Valid)
+    val rxOut = (decoded as PatientPrescriptionCodec.DecodeOutcome.Valid).prescription
+    assertEquals(432.0, rxOut.customCarrierHz, 0.01)
+    assertEquals(40.0, rxOut.customBeatHz, 0.01)
+    assertEquals("#40E0D0", rxOut.lightColorHex)
+    assertEquals("🎛️", rxOut.emoji)
+    assertEquals(2, rxOut.multiPhaseSteps.size)
+    assertEquals(174.0, rxOut.multiPhaseSteps[0].carrierHz, 0.01)
+    assertEquals(432.0, rxOut.multiPhaseSteps[1].carrierHz, 0.01)
+    assertEquals(15, rxOut.effectiveDurationMinutes)
   }
 
   @Test

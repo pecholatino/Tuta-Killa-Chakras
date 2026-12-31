@@ -119,13 +119,19 @@ data class PatientPlanDraft(
       therapistWhatsapp = "",
       title = SolfeggioCatalog.protocols.first().title,
       programType = RecommendedProgramType.CHAKRA,
-      frequencyId = "chakra_528",
+      frequencyId =
+        ChakraCatalog.findIdForHzOrNull(SolfeggioCatalog.protocols.first().carrierHz)
+          ?: "solfeggio_174",
+      customCarrierHz = SolfeggioCatalog.protocols.first().carrierHz,
+      customBeatHz = SolfeggioCatalog.protocols.first().beatHz,
       audioStyle = ChakraAudioStyle.SOLFEGGIO_BINAURAL,
       binauralPreset = BinauralWavePreset.DELTA,
-      durationMinutes = 15,
-      mantraTitle = "Decreto terapéutico",
+      durationMinutes = SolfeggioCatalog.protocols.first().durationMinutes,
+      mantraTitle = "Mantra del protocolo",
       mantraText = SolfeggioCatalog.protocols.first().mantra,
-      guidanceNote = SolfeggioCatalog.protocols.first().consultantGuide.take(140),
+      guidanceNote = SolfeggioCatalog.protocols.first().consultantGuide.take(260),
+      lightColorHex = SolfeggioCatalog.protocols.first().lightColorHex,
+      emoji = SolfeggioCatalog.protocols.first().emoji,
       totalDoses = 7,
       validDays = 15,
     ),
@@ -535,19 +541,33 @@ fun PatientPlanGeneratorScreen(
                         val preset =
                           BinauralWavePreset.entries.minByOrNull { kotlin.math.abs(it.beatHz - p.beatHz) }
                             ?: BinauralWavePreset.THETA
+                        val speed =
+                          when (p.orbitSpeed) {
+                            com.example.model.OrbitSpeed.SLOW -> Spatial8DSpeed.SLOW
+                            com.example.model.OrbitSpeed.HARMONIC -> Spatial8DSpeed.MEDIUM
+                            com.example.model.OrbitSpeed.ACTIVE -> Spatial8DSpeed.DYNAMIC
+                          }
                         draft =
                           draft.copy(
                             title = p.title,
                             programType =
                               if (p.isClassicSleepShortcut) RecommendedProgramType.TUTA_KILLA
                               else RecommendedProgramType.CHAKRA,
-                            customCarrierHz = p.carrierHz,
+                            frequencyId =
+                              if (p.isClassicSleepShortcut) "chakra_528"
+                              else ChakraCatalog.findIdForHzOrNull(p.carrierHz) ?: "chakra_528",
+                            customCarrierHz = if (p.isClassicSleepShortcut) 0.0 else p.carrierHz,
+                            customBeatHz = if (style == ChakraAudioStyle.SOLFEGGIO_BINAURAL) p.beatHz else 0.0,
                             audioStyle = style,
                             binauralPreset = preset,
+                            spatial8DSpeed = speed,
                             durationMinutes = p.durationMinutes,
                             mantraTitle = "Mantra del protocolo",
                             mantraText = p.mantra,
-                            guidanceNote = p.consultantGuide.take(140),
+                            guidanceNote = p.consultantGuide.take(260),
+                            lightColorHex = p.lightColorHex,
+                            emoji = p.emoji,
+                            multiPhaseSteps = emptyList(),
                           )
                       },
                     )
@@ -608,8 +628,13 @@ fun PatientPlanGeneratorScreen(
                             programType = RecommendedProgramType.CHAKRA,
                             frequencyId = freq.id,
                             customCarrierHz = 0.0,
+                            customBeatHz = 0.0,
                             mantraTitle = "${freq.bijaMantra} · ${freq.hz} Hz",
                             mantraText = freq.defaultMantraText,
+                            guidanceNote = freq.purpose.take(260),
+                            lightColorHex = freq.hexColor,
+                            emoji = freq.emoji,
+                            multiPhaseSteps = emptyList(),
                           )
                       },
                     )
@@ -633,7 +658,10 @@ fun PatientPlanGeneratorScreen(
                             programType = RecommendedProgramType.TUTA_KILLA,
                             tutaKillaSession = sess,
                             customCarrierHz = 0.0,
+                            customBeatHz = 0.0,
                             durationMinutes = sess.durationMinutes,
+                            emoji = sess.emoji,
+                            multiPhaseSteps = emptyList(),
                           )
                       },
                     )
@@ -726,7 +754,7 @@ fun PatientPlanGeneratorScreen(
             )
             OutlinedTextField(
               value = draft.guidanceNote,
-              onValueChange = { draft = draft.copy(guidanceNote = it.take(140)) },
+              onValueChange = { draft = draft.copy(guidanceNote = it.take(260)) },
               label = { Text("Indicación breve (opcional)") },
               maxLines = 2,
               modifier = Modifier.fillMaxWidth(),
@@ -968,13 +996,18 @@ private fun applySourceTabDefault(tab: PrescriptionSourceTab, current: PatientPr
       current.copy(
         title = first.title,
         programType = RecommendedProgramType.CHAKRA,
+        frequencyId = ChakraCatalog.findIdForHzOrNull(first.carrierHz) ?: "solfeggio_174",
         customCarrierHz = first.carrierHz,
+        customBeatHz = first.beatHz,
         audioStyle = ChakraAudioStyle.SOLFEGGIO_BINAURAL,
         binauralPreset = BinauralWavePreset.DELTA,
         durationMinutes = first.durationMinutes,
         mantraTitle = "Mantra del protocolo",
         mantraText = first.mantra,
-        guidanceNote = first.consultantGuide.take(140),
+        guidanceNote = first.consultantGuide.take(260),
+        lightColorHex = first.lightColorHex,
+        emoji = first.emoji,
+        multiPhaseSteps = emptyList(),
       )
     }
     PrescriptionSourceTab.VITAL_HARMONY ->
@@ -983,7 +1016,10 @@ private fun applySourceTabDefault(tab: PrescriptionSourceTab, current: PatientPr
         programType = RecommendedProgramType.VITAL_HARMONY,
         vitalJourneyMode = VitalJourneyMode.SEVEN_CHAKRAS_ASC,
         customCarrierHz = 0.0,
+        customBeatHz = 0.0,
         durationMinutes = 2,
+        emoji = VitalJourneyMode.SEVEN_CHAKRAS_ASC.emoji,
+        multiPhaseSteps = emptyList(),
       )
     PrescriptionSourceTab.CHAKRAS -> {
       val f = ChakraCatalog.findById("chakra_528")
@@ -992,9 +1028,14 @@ private fun applySourceTabDefault(tab: PrescriptionSourceTab, current: PatientPr
         programType = RecommendedProgramType.CHAKRA,
         frequencyId = f.id,
         customCarrierHz = 0.0,
+        customBeatHz = 0.0,
         durationMinutes = 10,
         mantraTitle = "${f.bijaMantra} · ${f.hz} Hz",
         mantraText = f.defaultMantraText,
+        guidanceNote = f.purpose.take(260),
+        lightColorHex = f.hexColor,
+        emoji = f.emoji,
+        multiPhaseSteps = emptyList(),
       )
     }
     PrescriptionSourceTab.TUTA_KILLA ->
@@ -1003,7 +1044,10 @@ private fun applySourceTabDefault(tab: PrescriptionSourceTab, current: PatientPr
         programType = RecommendedProgramType.TUTA_KILLA,
         tutaKillaSession = SessionType.SUENIO,
         customCarrierHz = 0.0,
+        customBeatHz = 0.0,
         durationMinutes = SessionType.SUENIO.durationMinutes,
+        emoji = SessionType.SUENIO.emoji,
+        multiPhaseSteps = emptyList(),
       )
   }
 

@@ -212,6 +212,9 @@ data class ChakraFrequency(
 ) {
   val displayTitle: String
     get() = "$hz Hz • $spanishName"
+
+  val hexColor: String
+    get() = "#%02X%02X%02X".format(rgb[0], rgb[1], rgb[2])
 }
 
 enum class MantraCategory(val label: String) {
@@ -388,6 +391,9 @@ object ChakraCatalog {
 
   fun findById(id: String): ChakraFrequency =
     allFrequencies.firstOrNull { it.id == id } ?: allFrequencies.first()
+
+  fun findIdForHzOrNull(hz: Double): String? =
+    allFrequencies.firstOrNull { kotlin.math.abs(it.hz.toDouble() - hz) < 0.1 }?.id
 
   val chakraMantras: List<MantraItem> =
     allFrequencies.map { freq ->
