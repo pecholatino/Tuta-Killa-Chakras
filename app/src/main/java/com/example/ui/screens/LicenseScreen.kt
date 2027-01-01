@@ -92,6 +92,7 @@ import com.example.ui.theme.MoonGoldWarm
 import com.example.ui.theme.MutedLavender
 import com.example.ui.theme.NightIndigoBg
 import com.example.ui.theme.RecordCoral
+import com.example.ui.theme.SlateCardSurface
 import com.example.ui.theme.SuccessEmerald
 
 private enum class LicenseSubView {
@@ -215,8 +216,8 @@ fun LicenseScreen(
               .clickable(onClick = onBack)
               .testTag("btn_licencia_retornar"),
           shape = CircleShape,
-          color = Color.Transparent,
-          border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.55f)),
+          color = SlateCardSurface,
+          border = BorderStroke(1.2.dp, MoonGoldWarm.copy(alpha = 0.78f)),
         ) {
           Box(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -590,16 +591,17 @@ fun LicenseScreen(
           onClick = { subView = LicenseSubView.HUB },
           modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().height(48.dp).testTag("btn_packs_retornar"),
           shape = RoundedCornerShape(14.dp),
-          border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.65f)),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = SlateCardSurface),
+          border = BorderStroke(1.2.dp, MoonGoldWarm.copy(alpha = 0.78f)),
         ) {
           Icon(
             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
             contentDescription = null,
-            tint = MoonGoldWarm,
+            tint = MoonGold,
             modifier = Modifier.size(16.dp),
           )
           Spacer(modifier = Modifier.width(6.dp))
-          Text("Retornar", color = MoonGoldWarm, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+          Text("Retornar", color = MoonGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
       } else {
       // Dedicated Plan Request Screen (REQUEST_BASIC shows only Básico; REQUEST_PRO shows only PRO)
@@ -901,16 +903,17 @@ fun LicenseScreen(
         onClick = { subView = LicenseSubView.HUB },
         modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().height(48.dp).testTag("btn_plan_retornar"),
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.65f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = SlateCardSurface),
+        border = BorderStroke(1.2.dp, MoonGoldWarm.copy(alpha = 0.78f)),
       ) {
         Icon(
           imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
           contentDescription = null,
-          tint = MoonGoldWarm,
+          tint = MoonGold,
           modifier = Modifier.size(16.dp),
         )
         Spacer(modifier = Modifier.width(6.dp))
-        Text("Retornar", color = MoonGoldWarm, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text("Retornar", color = MoonGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
       }
       }
 

@@ -94,7 +94,6 @@ import com.example.ui.components.ChakraTopBar
 import com.example.ui.components.TutaSectionCard
 import com.example.ui.components.TutaSummaryRow
 import com.example.ui.components.TutaWizardNavRow
-import com.example.ui.components.TutaWizardStepBar
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
@@ -167,7 +166,6 @@ fun CustomFrequencyScreen(
     } else {
       state.carrierText.toDoubleOrNull()?.let { it !in 80.0..1200.0 } ?: state.carrierText.isNotBlank()
     }
-  val wizardSteps = remember { listOf("1. Configurar", "2. Resumen") }
   val selectedLight =
     remember(state.selectedLightKey) {
       SolfeggioCatalog.customLightColors.firstOrNull { it.key == state.selectedLightKey }
@@ -233,11 +231,13 @@ fun CustomFrequencyScreen(
           )
         }
 
-        TutaWizardStepBar(
-          steps = wizardSteps,
-          currentStep = currentStep,
-          flashProgress = flashProgress,
-          onStepClick = { step -> currentStep = step },
+        Text(
+          text = if (currentStep == 0) "Configurar" else "Resumen",
+          fontSize = 18.sp,
+          fontWeight = FontWeight.Black,
+          color = MoonGold,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
         )
 
         if (currentStep == 0) {
@@ -804,7 +804,7 @@ fun CustomFrequencyScreen(
 
       TutaWizardNavRow(
         backLabel = "Retornar",
-        nextLabel = "Siguiente",
+        nextLabel = "Continuar",
         backTestTag = "btn_custom_retornar_step0",
         nextTestTag = "btn_custom_siguiente_resumen",
         onBack = onBack,
@@ -931,7 +931,7 @@ fun CustomFrequencyScreen(
       }
       } else {
         // STEP 1: Clean summary of configured parameters + Iniciar sesión + Enviar QR + Retornar
-        TutaSectionCard(title = "✨ Resumen de la sesión") {
+        TutaSectionCard(title = "✨ Detalles de la sesión") {
           TutaSummaryRow(
             label = "Frecuencia",
             value =

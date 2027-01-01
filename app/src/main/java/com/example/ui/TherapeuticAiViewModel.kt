@@ -1,6 +1,8 @@
 package com.example.ui
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Log
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
@@ -16,8 +18,12 @@ import com.example.model.TherapeuticAiAssistant
 import com.example.model.TherapyPhaseStep
 import com.example.model.TreatmentProtocol
 import java.io.IOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -42,9 +48,11 @@ data class TherapeuticAiUiState(
   val messages: List<ChatMessage> = listOf(TherapeuticAiAssistant.getInitialGreeting()),
   val isLoading: Boolean = false,
   val statusMessage: String? = null,
-  val useCloudAi: Boolean = false,
+  val useCloudAi: Boolean = true,
   val errorMessage: String? = null,
   val lastFailedQuery: String? = null,
+  val pendingOfflineConfirmQuery: String? = null,
+  val pendingOfflineReason: String? = null,
   val usedMantras: Set<String> = emptySet(),
 )
 
@@ -117,12 +125,71 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
   private val _uiState = MutableStateFlow(TherapeuticAiUiState())
   val uiState: StateFlow<TherapeuticAiUiState> = _uiState.asStateFlow()
 
+  private fun isNetworkAvailable(): Boolean {
+    return runCatching {
+      val cm = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
+        ?: return false
+      val network = cm.activeNetwork ?: return false
+      val caps = cm.getNetworkCapabilities(network) ?: return false
+      caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }.getOrDefault(false)
+  }
+
+  private fun isConnectivityFailure(error: Throwable): Boolean {
+    if (!isNetworkAvailable()) return true
+    var current: Throwable? = error
+    while (current != null) {
+      if (
+        current is UnknownHostException ||
+        current is ConnectException ||
+        current is SocketException ||
+        current is SocketTimeoutException ||
+        current is TimeoutCancellationException
+      ) {
+        return true
+      }
+      current = current.cause
+    }
+    return false
+  }
+
   fun setUseCloudAi(enabled: Boolean) {
-    _uiState.update { it.copy(useCloudAi = enabled, errorMessage = null) }
+    _uiState.update {
+      it.copy(
+        useCloudAi = enabled,
+        errorMessage = null,
+        pendingOfflineConfirmQuery = null,
+        pendingOfflineReason = null,
+      )
+    }
   }
 
   fun dismissError() {
     _uiState.update { it.copy(errorMessage = null) }
+  }
+
+  fun dismissOfflineConfirm() {
+    _uiState.update {
+      it.copy(
+        pendingOfflineConfirmQuery = null,
+        pendingOfflineReason = null,
+      )
+    }
+  }
+
+  fun confirmUseOfflineForPending() {
+    val pendingQuery = _uiState.value.pendingOfflineConfirmQuery?.trim().orEmpty()
+    _uiState.update {
+      it.copy(
+        useCloudAi = false,
+        pendingOfflineConfirmQuery = null,
+        pendingOfflineReason = null,
+        errorMessage = null,
+      )
+    }
+    if (pendingQuery.isNotBlank()) {
+      runOfflineFallbackFor(pendingQuery)
+    }
   }
 
   fun runOfflineFallbackFor(query: String) {
@@ -141,6 +208,8 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
         statusMessage = null,
         errorMessage = null,
         lastFailedQuery = null,
+        pendingOfflineConfirmQuery = null,
+        pendingOfflineReason = null,
         usedMantras = offlineMsg.generatedMantra?.let { st.usedMantras + it } ?: st.usedMantras,
       )
     }
@@ -161,6 +230,8 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
         messages = it.messages + userMsg,
         errorMessage = null,
         lastFailedQuery = null,
+        pendingOfflineConfirmQuery = null,
+        pendingOfflineReason = null,
       )
     }
 
@@ -197,6 +268,19 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
           messages = st.messages + offlineSafetyMsg,
           isLoading = false,
           statusMessage = null,
+        )
+      }
+      return
+    }
+
+    if (!isNetworkAvailable()) {
+      _uiState.update {
+        it.copy(
+          isLoading = false,
+          statusMessage = null,
+          errorMessage = null,
+          pendingOfflineConfirmQuery = query,
+          pendingOfflineReason = "No se detectó conexión a internet en tu teléfono.",
         )
       }
       return
@@ -248,22 +332,35 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
           it.copy(
             isLoading = false,
             statusMessage = null,
-            errorMessage = "La conexión con Gemini tardó demasiado. Puedes reintentar o usar el Motor Experto Offline.",
-            lastFailedQuery = query,
+            errorMessage = null,
+            pendingOfflineConfirmQuery = query,
+            pendingOfflineReason = "No hubo respuesta de internet o el servidor de Gemini tardó demasiado.",
           )
         }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         Log.e(TAG, "Generative AI call failed", e)
-        val errorDesc = e.localizedMessage ?: "No se pudo completar la consulta con Gemini."
-        _uiState.update {
-          it.copy(
-            isLoading = false,
-            statusMessage = null,
-            errorMessage = errorDesc,
-            lastFailedQuery = query,
-          )
+        if (isConnectivityFailure(e)) {
+          _uiState.update {
+            it.copy(
+              isLoading = false,
+              statusMessage = null,
+              errorMessage = null,
+              pendingOfflineConfirmQuery = query,
+              pendingOfflineReason = "No hay conexión a internet disponible para Gemini.",
+            )
+          }
+        } else {
+          val errorDesc = e.localizedMessage ?: "No se pudo completar la consulta con Gemini."
+          _uiState.update {
+            it.copy(
+              isLoading = false,
+              statusMessage = null,
+              errorMessage = errorDesc,
+              lastFailedQuery = query,
+            )
+          }
         }
       }
     }
@@ -659,7 +756,7 @@ class TherapeuticAiViewModel(application: Application) : AndroidViewModel(applic
         append("${idx + 1}. **${p.phaseTitle}** (${p.durationMinutes} min): ${p.soundSpecLabel()} — ${p.purpose}\n")
       }
       append("\n💎 **Afirmación / Mantra Guía:**\n\"$mainMantra\"\n\n")
-      append("Pulsa **Siguiente · Configurar tratamiento** para revisar las fases, grabar tu voz o enviarlo por QR.")
+      append("Pulsa **Continuar · Configurar sesión** para revisar las fases, grabar tu voz o enviarlo por QR.")
     }
 
     return ChatMessage(

@@ -30,11 +30,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -48,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -62,7 +58,6 @@ import com.example.ui.components.TutaOptionPill
 import com.example.ui.components.rememberSelectionFlash
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
-import com.example.ui.theme.HealingGreenDarkEnd
 import com.example.ui.theme.MoonAmber
 import com.example.ui.theme.MoonGold
 import com.example.ui.theme.MoonGoldWarm
@@ -81,7 +76,6 @@ fun ChakraExplorerScreen(
   mantraVoiceSet: Set<String>,
   mantraMusicSet: Set<String>,
   onSelectFrequency: (ChakraFrequency) -> Unit,
-  onOpenVitalHarmony: () -> Unit,
   onOpenMantras: () -> Unit,
   onBackToPortada: () -> Unit,
 ) {
@@ -165,79 +159,6 @@ fun ChakraExplorerScreen(
                 onClick = { selectedFilter = filter },
                 testTag = "filter_chakra_${filter.name.lowercase()}",
               )
-            }
-          }
-        }
-
-        // Compact Armonización Vital shortcut card
-        item {
-          Surface(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .testTag("card_explorer_vital_harmony"),
-            shape = RoundedCornerShape(18.dp),
-            color = DeepNightCard,
-            border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.45f)),
-          ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-              Box(
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .background(
-                      Brush.horizontalGradient(ChakraCatalog.sevenChakras.map { it.color })
-                    )
-              )
-              Row(
-                modifier = Modifier.padding(13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-              ) {
-                Surface(
-                  modifier = Modifier.size(44.dp),
-                  shape = RoundedCornerShape(12.dp),
-                  color = NightIndigoBg,
-                  border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.45f)),
-                ) {
-                  Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                      imageVector = Icons.Rounded.AutoAwesome,
-                      contentDescription = null,
-                      tint = MoonGold,
-                      modifier = Modifier.size(21.dp),
-                    )
-                  }
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                  Text(
-                    text = "Armonización Vital",
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color.White,
-                  )
-                  Text(
-                    text = "Recorrido completo de todos los chakras",
-                    fontSize = 11.5.sp,
-                    color = MutedLavender,
-                  )
-                }
-                Button(
-                  onClick = onOpenVitalHarmony,
-                  modifier = Modifier.minimumInteractiveComponentSize().height(48.dp),
-                  shape = RoundedCornerShape(12.dp),
-                  contentPadding = PaddingValues(horizontal = 12.dp),
-                  colors =
-                    ButtonDefaults.buttonColors(
-                      containerColor = HealingGreenDarkEnd,
-                      contentColor = Color.White,
-                    ),
-                ) {
-                  Text("Continuar", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                }
-              }
             }
           }
         }

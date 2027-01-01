@@ -587,7 +587,7 @@ fun ChakraConfigScreen(
                 if (isRecordingNow) onCancelRecording()
                 currentStep = 1
               },
-              nextLabel = "Siguiente",
+              nextLabel = "Continuar",
             )
           }
 
@@ -698,7 +698,7 @@ fun ChakraConfigScreen(
             TutaWizardNavRow(
               onBack = { currentStep = 0 },
               onNext = { currentStep = 2 },
-              nextLabel = "Siguiente",
+              nextLabel = "Continuar",
             )
           }
 

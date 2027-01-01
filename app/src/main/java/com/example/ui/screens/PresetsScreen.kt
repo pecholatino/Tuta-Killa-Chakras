@@ -378,7 +378,7 @@ private fun SavedTreatmentCard(
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(containerColor = MoonGold, contentColor = NightIndigoBg),
       ) {
-        Text("Siguiente", color = NightIndigoBg, fontWeight = FontWeight.Black, fontSize = 13.5.sp)
+        Text("Continuar", color = NightIndigoBg, fontWeight = FontWeight.Black, fontSize = 13.5.sp)
         Spacer(modifier = Modifier.width(6.dp))
         Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = NightIndigoBg, modifier = Modifier.size(18.dp))
       }
@@ -536,7 +536,7 @@ private fun TreatmentProtocolCard(
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
           ) {
             Text(
-              text = "Siguiente",
+              text = "Continuar",
               color = NightIndigoBg,
               fontSize = 13.sp,
               fontWeight = FontWeight.Black,
@@ -715,7 +715,7 @@ private fun TreatmentDetailDialog(
         modifier = Modifier.minimumInteractiveComponentSize().testTag("btn_modal_ir_tratamiento"),
         colors = ButtonDefaults.buttonColors(containerColor = MoonGold, contentColor = NightIndigoBg),
       ) {
-        Text("Siguiente", color = NightIndigoBg, fontWeight = FontWeight.Black)
+        Text("Continuar", color = NightIndigoBg, fontWeight = FontWeight.Black)
         Spacer(modifier = Modifier.width(4.dp))
         Icon(
           imageVector = Icons.AutoMirrored.Rounded.ArrowForward,

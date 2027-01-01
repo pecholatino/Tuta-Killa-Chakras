@@ -398,7 +398,7 @@ fun TutaWizardStepBar(
 fun TutaWizardNavRow(
   onBack: () -> Unit,
   onNext: () -> Unit,
-  nextLabel: String = "Siguiente",
+  nextLabel: String = "Continuar",
   backLabel: String = "Retornar",
   backTestTag: String = "btn_wizard_retornar",
   nextTestTag: String = "btn_wizard_siguiente",

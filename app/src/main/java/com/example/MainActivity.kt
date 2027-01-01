@@ -322,6 +322,8 @@ fun TutaKillaApp(
         onSendQuery = { therapeuticAiViewModel.sendQuery(it) },
         onToggleCloudMode = { therapeuticAiViewModel.setUseCloudAi(it) },
         onRetryLastOffline = { therapeuticAiViewModel.runOfflineFallbackFor(it) },
+        onConfirmOfflineMode = { therapeuticAiViewModel.confirmUseOfflineForPending() },
+        onDismissOfflineConfirm = { therapeuticAiViewModel.dismissOfflineConfirm() },
         onDismissError = { therapeuticAiViewModel.dismissError() },
         onBack = { navController.popBackStack() },
         onLoadProtocolAndRecord = { protocol, mantra ->
@@ -1068,10 +1070,6 @@ fun TutaKillaApp(
           val defaultMantra = com.example.model.ChakraCatalog.defaultMantraFor(freq)
           chakraViewModel.openMantraStudio(defaultMantra.id)
           navController.navigate(TutaKillaRoutes.CHAKRA_CONFIG)
-        },
-        onOpenVitalHarmony = {
-          chakraViewModel.stopAllPreviews()
-          navController.navigate(TutaKillaRoutes.VITAL_HARMONY)
         },
         onOpenMantras = {
           chakraViewModel.stopAllPreviews()

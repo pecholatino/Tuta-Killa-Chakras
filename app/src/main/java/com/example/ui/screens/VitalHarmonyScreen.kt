@@ -432,7 +432,7 @@ fun VitalHarmonyScreen(
             TutaWizardNavRow(
               onBack = { currentStep = 0 },
               onNext = { currentStep = 2 },
-              nextLabel = "Siguiente",
+              nextLabel = "Continuar",
             )
           }
 
@@ -547,7 +547,7 @@ fun VitalHarmonyScreen(
             TutaWizardNavRow(
               onBack = { currentStep = 1 },
               onNext = { currentStep = 3 },
-              nextLabel = "Siguiente",
+              nextLabel = "Continuar",
             )
           }
 

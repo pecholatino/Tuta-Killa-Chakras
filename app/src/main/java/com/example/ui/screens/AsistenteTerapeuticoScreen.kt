@@ -99,6 +99,8 @@ fun AsistenteTerapeuticoScreen(
   onSendQuery: (String) -> Unit,
   onToggleCloudMode: (Boolean) -> Unit,
   onRetryLastOffline: (String) -> Unit,
+  onConfirmOfflineMode: () -> Unit = {},
+  onDismissOfflineConfirm: () -> Unit = {},
   onDismissError: () -> Unit,
   onBack: () -> Unit,
   onLoadProtocolAndRecord: (TreatmentProtocol, String) -> Unit,
@@ -503,6 +505,43 @@ fun AsistenteTerapeuticoScreen(
     }
   }
 
+  if (aiState.pendingOfflineConfirmQuery != null) {
+    AlertDialog(
+      onDismissRequest = onDismissOfflineConfirm,
+      containerColor = DeepNightCard,
+      titleContentColor = MoonGold,
+      title = { Text("📡 Sin conexión a internet", fontWeight = FontWeight.Black) },
+      text = {
+        Text(
+          text =
+            "${aiState.pendingOfflineReason ?: "No se detectó conexión a internet."}\n\n" +
+              "El modo IA Híbrida · Gemini requiere internet y no se cambiará automáticamente.\n\n" +
+              "¿Confirmas cambiar al Motor Experto Offline para responder tu consulta?",
+          color = CreamText,
+          fontSize = 13.sp,
+          lineHeight = 18.5.sp,
+        )
+      },
+      confirmButton = {
+        Button(
+          onClick = onConfirmOfflineMode,
+          colors = ButtonDefaults.buttonColors(containerColor = HealingGreenDarkEnd),
+          modifier = Modifier.minimumInteractiveComponentSize().testTag("btn_confirm_offline_mode"),
+        ) {
+          Text("Usar Offline", color = Color.White, fontWeight = FontWeight.Bold)
+        }
+      },
+      dismissButton = {
+        TextButton(
+          onClick = onDismissOfflineConfirm,
+          modifier = Modifier.minimumInteractiveComponentSize().testTag("btn_cancel_offline_mode"),
+        ) {
+          Text("Mantener IA Híbrida", color = MoonGoldWarm)
+        }
+      },
+    )
+  }
+
   pendingSave?.let { (proto, mantra) ->
     AlertDialog(
       onDismissRequest = { pendingSave = null },
@@ -903,7 +942,7 @@ fun ChatBubble(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
               ) {
                 Text(
-                  text = "Siguiente · Configurar sesión (${proto.durationMinutes} min)",
+                  text = "Continuar · Configurar sesión (${proto.durationMinutes} min)",
                   fontSize = 12.5.sp,
                   fontWeight = FontWeight.Black,
                   color = NightIndigoBg,
