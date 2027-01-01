@@ -86,12 +86,11 @@ import com.example.model.SolfeggioCatalog
 import com.example.model.SoundMode
 import com.example.model.formatHz
 import com.example.ui.ProtocolActiveUiState
-import com.example.ui.components.ChakraTopBar
+import com.example.ui.components.TutaKillaCompactHeader
 import com.example.ui.components.TutaOptionPill
 import com.example.ui.components.TutaSectionCard
 import com.example.ui.components.TutaSummaryRow
 import com.example.ui.components.TutaWizardNavRow
-import com.example.ui.components.TutaWizardStepBar
 import com.example.ui.components.rememberSelectionFlash
 import com.example.ui.theme.AmberPhraseBorder
 import com.example.ui.theme.CreamText
@@ -164,7 +163,6 @@ fun ProtocolSessionScreen(
 
   if (!state.isRunning) {
     val flashProgress = rememberSelectionFlash("protocol_wizard_flash")
-    val wizardSteps = remember { listOf("1. Descripción y tiempo", "2. Resumen") }
     val audioSpecLabel =
       if (config.multiPhaseSteps.size >= 2) {
         "${config.multiPhaseSteps.size} fases independientes (${config.durationMinutes} min)"
@@ -194,11 +192,12 @@ fun ProtocolSessionScreen(
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing),
       ) {
-        ChakraTopBar(
-          backLabel = if (currentStep == 0) "Atrás" else "Retornar",
-          backTestTag = "btn_protocol_top_back",
-          onBack = handleWizardBack,
-        )
+        Box(
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          TutaKillaCompactHeader()
+        }
 
         Column(
           modifier =
@@ -209,11 +208,13 @@ fun ProtocolSessionScreen(
           verticalArrangement = Arrangement.spacedBy(10.dp),
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-          TutaWizardStepBar(
-            steps = wizardSteps,
-            currentStep = currentStep,
-            flashProgress = flashProgress,
-            onStepClick = { step -> currentStep = step },
+          Text(
+            text = if (currentStep == 0) "Descripción y tiempo" else "Resumen de la sesión",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Black,
+            color = MoonGold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
           )
 
           if (currentStep == 0) {
@@ -578,7 +579,7 @@ fun ProtocolSessionScreen(
             )
           } else {
             // STEP 1: Summary of all settings + Start session + Send QR plan + Retornar
-            TutaSectionCard(title = "✨ Resumen de la sesión") {
+            TutaSectionCard(title = "✨ Detalles de la sesión") {
               TutaSummaryRow(label = "Tratamiento", value = "${config.emoji} ${config.title}", valueColor = MoonGold)
               TutaSummaryRow(label = "Sonido", value = audioSpecLabel)
               TutaSummaryRow(label = "Duración", value = "${config.durationMinutes} min", valueColor = Color(0xFF86EFAC))

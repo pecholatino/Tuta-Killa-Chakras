@@ -29,12 +29,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -75,16 +81,24 @@ import com.example.licensing.RemoteConfig
 import com.example.licensing.UpdateCheckResult
 import com.example.model.TherapistPackSummary
 import com.example.ui.components.TutaKillaCompactHeader
-import com.example.ui.components.TutaOptionPill
+import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
 import com.example.ui.theme.HealingGreenDarkStart
+import com.example.ui.theme.MoonAmber
 import com.example.ui.theme.MoonGold
 import com.example.ui.theme.MoonGoldWarm
 import com.example.ui.theme.MutedLavender
 import com.example.ui.theme.NightIndigoBg
 import com.example.ui.theme.RecordCoral
 import com.example.ui.theme.SuccessEmerald
+
+private enum class LicenseSubView {
+  HUB,
+  REQUEST_BASIC,
+  REQUEST_PRO,
+  REQUEST_PACKS,
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -106,12 +120,10 @@ fun LicenseScreen(
   onClearFeedback: () -> Unit,
   onBack: () -> Unit,
 ) {
-  BackHandler { onBack() }
-
   val context = LocalContext.current
   val clipboardManager = LocalClipboardManager.current
 
-  var showPacksTab by remember { mutableStateOf(false) }
+  var subView by remember { mutableStateOf(LicenseSubView.HUB) }
   var selectedPack by remember { mutableStateOf(PackOption.PACK_25) }
   var packCodeInput by remember { mutableStateOf("") }
   var selectedPlan by remember(initialSelectedPlan) { mutableStateOf(initialSelectedPlan) }
@@ -122,6 +134,15 @@ fun LicenseScreen(
   var surveyStars by remember { mutableStateOf(5) }
   var surveySession by remember { mutableStateOf("🌙 Sueño") }
   var surveyComment by remember { mutableStateOf("") }
+
+  val handleBackAction: () -> Unit = {
+    if (subView != LicenseSubView.HUB) {
+      subView = LicenseSubView.HUB
+    } else {
+      onBack()
+    }
+  }
+  BackHandler(onBack = handleBackAction)
 
   val durationOptions = remember {
     listOf(
@@ -185,31 +206,50 @@ fun LicenseScreen(
     ) {
       TutaKillaCompactHeader()
 
-      Surface(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .clip(CircleShape)
-            .clickable(onClick = onBack)
-            .testTag("btn_licencia_retornar"),
-        shape = CircleShape,
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.55f)),
-      ) {
-        Box(
-          modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-          contentAlignment = Alignment.Center,
+      if (subView == LicenseSubView.HUB) {
+        Surface(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .minimumInteractiveComponentSize()
+              .clip(CircleShape)
+              .clickable(onClick = onBack)
+              .testTag("btn_licencia_retornar"),
+          shape = CircleShape,
+          color = Color.Transparent,
+          border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.55f)),
         ) {
-          Text(
-            text = "← VOLVER A PORTADA",
-            color = MoonGoldWarm,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Bold,
-          )
+          Box(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              text = "← VOLVER A PORTADA",
+              color = MoonGoldWarm,
+              fontSize = 12.5.sp,
+              fontWeight = FontWeight.Bold,
+            )
+          }
         }
+      } else {
+        val screenTitle =
+          when (subView) {
+            LicenseSubView.REQUEST_BASIC -> "Adquirir Plan Básico"
+            LicenseSubView.REQUEST_PRO -> "👑 Adquirir Plan PRO"
+            LicenseSubView.REQUEST_PACKS -> "📦 Adquirir Packs para Usuarios"
+            LicenseSubView.HUB -> ""
+          }
+        Text(
+          text = screenTitle,
+          color = MoonGold,
+          fontSize = 17.sp,
+          fontWeight = FontWeight.Black,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        )
       }
 
+      if (subView == LicenseSubView.HUB) {
       // Current License Status Card
       Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -322,31 +362,51 @@ fun LicenseScreen(
         }
       }
 
-      // Flashing 2-tab menu: Activación PRO / Básico vs Packs para usuarios
-      val menuFlash = com.example.ui.components.rememberSelectionFlash("license_menu_flash")
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        TutaOptionPill(
-          label = "👑 Activación PRO",
-          selected = !showPacksTab,
-          flashProgress = menuFlash,
-          testTag = "tab_licencia_planes",
-          modifier = Modifier.weight(1f),
-          onClick = { showPacksTab = false },
-        )
-        TutaOptionPill(
-          label = "📦 Packs Usuarios",
-          selected = showPacksTab,
-          flashProgress = menuFlash,
-          testTag = "tab_licencia_packs",
-          modifier = Modifier.weight(1f),
-          onClick = { showPacksTab = true },
-        )
-      }
+      // Hub Acquire Action Bars -> each goes to its dedicated request screen
+      val basicPriceHint =
+        remoteConfig.formattedPrice(LicensePlan.BASIC, LicenseDuration.DAYS_30)?.let { "Desde $it · " }.orEmpty()
+      val proPriceHint =
+        remoteConfig.formattedPrice(LicensePlan.PRO, LicenseDuration.DAYS_30)?.let { "Desde $it · " }.orEmpty()
+      val creditsRemHub = therapistSummary?.creditsRemaining ?: 0
 
-      if (showPacksTab) {
+      AcquireOptionBar(
+        icon = Icons.Rounded.Shield,
+        title = "Adquirir Plan Básico",
+        subtitle = "${basicPriceHint}3 terapias con luz, binaural y música",
+        accentColor = HealingGreenDarkEnd,
+        testTag = "bar_adquirir_basico",
+        onClick = {
+          selectedPlan = LicensePlan.BASIC
+          onClearFeedback()
+          subView = LicenseSubView.REQUEST_BASIC
+        },
+      )
+
+      AcquireOptionBar(
+        icon = Icons.Rounded.WorkspacePremium,
+        title = "Adquirir Plan PRO",
+        subtitle = "${proPriceHint}Todo incluido: IA, Frecuencia Personalizada y tu voz",
+        accentColor = MoonGold,
+        testTag = "bar_adquirir_pro",
+        onClick = {
+          selectedPlan = LicensePlan.PRO
+          onClearFeedback()
+          subView = LicenseSubView.REQUEST_PRO
+        },
+      )
+
+      AcquireOptionBar(
+        icon = Icons.Rounded.QrCode2,
+        title = "Adquirir Packs para Usuarios",
+        subtitle = "Envíos QR diarios a pacientes · Disponibles: $creditsRemHub",
+        accentColor = SuccessEmerald,
+        testTag = "bar_adquirir_packs",
+        onClick = {
+          onClearPackFeedback()
+          subView = LicenseSubView.REQUEST_PACKS
+        },
+      )
+      } else if (subView == LicenseSubView.REQUEST_PACKS) {
         val creditsRem = therapistSummary?.creditsRemaining ?: 0
         val totalSent = therapistSummary?.totalSentCount ?: 0
         Surface(
@@ -397,6 +457,7 @@ fun LicenseScreen(
               fontWeight = FontWeight.Bold,
               color = Color(0xFF111111),
             )
+            val menuFlash = com.example.ui.components.rememberSelectionFlash("license_menu_flash")
             FlowRow(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -551,7 +612,61 @@ fun LicenseScreen(
             }
           }
         }
+
+        OutlinedButton(
+          onClick = { subView = LicenseSubView.HUB },
+          modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().height(48.dp).testTag("btn_packs_retornar"),
+          shape = RoundedCornerShape(14.dp),
+          border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.65f)),
+        ) {
+          Icon(
+            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = null,
+            tint = MoonGoldWarm,
+            modifier = Modifier.size(16.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text("Retornar", color = MoonGoldWarm, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
       } else {
+      // Plan Request Screen (REQUEST_BASIC or REQUEST_PRO)
+      // Compact device code reference
+      Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = DeepNightCard,
+        border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.35f)),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Column {
+            Text(text = "Tu código de teléfono:", color = MutedLavender, fontSize = 11.sp)
+            Text(
+              text = licenseStatus.deviceCode,
+              color = MoonGold,
+              fontSize = 16.sp,
+              fontWeight = FontWeight.Black,
+              letterSpacing = 1.4.sp,
+            )
+          }
+          OutlinedButton(
+            onClick = {
+              clipboardManager.setText(AnnotatedString(licenseStatus.deviceCode))
+              copiedDeviceId = true
+            },
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.6f)),
+            modifier = Modifier.minimumInteractiveComponentSize(),
+          ) {
+            Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = MoonGoldWarm, modifier = Modifier.size(15.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(if (copiedDeviceId) "Copiado" else "Copiar", color = MoonGoldWarm, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+          }
+        }
+      }
 
       // Plan Picker + WhatsApp Card
       Surface(
@@ -564,7 +679,7 @@ fun LicenseScreen(
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
           Text(
-            text = "1. Elige tu plan y pide tu código",
+            text = "1. Elige el tiempo para ${selectedPlan.displayName} y pide tu código",
             fontSize = 15.sp,
             fontWeight = FontWeight.Black,
             color = Color(0xFF111111),
@@ -814,8 +929,25 @@ fun LicenseScreen(
           }
         }
       }
+
+      OutlinedButton(
+        onClick = { subView = LicenseSubView.HUB },
+        modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().height(48.dp).testTag("btn_plan_retornar"),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MoonAmber.copy(alpha = 0.65f)),
+      ) {
+        Icon(
+          imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+          contentDescription = null,
+          tint = MoonGoldWarm,
+          modifier = Modifier.size(16.dp),
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text("Retornar", color = MoonGoldWarm, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+      }
       }
 
+      if (subView == LicenseSubView.HUB) {
       // App Update Checker Card
       Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -967,6 +1099,7 @@ fun LicenseScreen(
             }
           }
         }
+      }
       }
     }
   }
@@ -1150,6 +1283,70 @@ private fun PlanOptionBox(
         fontSize = 11.sp,
         lineHeight = 14.5.sp,
         color = Color(0xFF4B5563),
+      )
+    }
+  }
+}
+
+@Composable
+private fun AcquireOptionBar(
+  icon: ImageVector,
+  title: String,
+  subtitle: String,
+  accentColor: Color,
+  testTag: String,
+  onClick: () -> Unit,
+) {
+  Surface(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .minimumInteractiveComponentSize()
+        .clip(RoundedCornerShape(16.dp))
+        .clickable(onClick = onClick)
+        .testTag(testTag),
+    shape = RoundedCornerShape(16.dp),
+    color = DeepNightCard,
+    border = BorderStroke(1.3.dp, accentColor.copy(alpha = 0.72f)),
+    shadowElevation = 3.dp,
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Surface(
+        shape = CircleShape,
+        color = accentColor.copy(alpha = 0.16f),
+      ) {
+        Box(modifier = Modifier.padding(9.dp), contentAlignment = Alignment.Center) {
+          Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = accentColor,
+            modifier = Modifier.size(20.dp),
+          )
+        }
+      }
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+          text = title,
+          color = Color.White,
+          fontSize = 14.5.sp,
+          fontWeight = FontWeight.Black,
+        )
+        Text(
+          text = subtitle,
+          color = CreamText.copy(alpha = 0.85f),
+          fontSize = 11.5.sp,
+          lineHeight = 15.sp,
+        )
+      }
+      Icon(
+        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+        contentDescription = title,
+        tint = accentColor,
+        modifier = Modifier.size(18.dp),
       )
     }
   }
