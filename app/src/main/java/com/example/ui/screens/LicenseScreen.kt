@@ -44,6 +44,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -115,7 +116,6 @@ fun LicenseScreen(
   onActivateCode: (String) -> Unit,
   onRedeemPackCode: (String) -> Unit = {},
   onClearPackFeedback: () -> Unit = {},
-  onOpenPatientPlanQr: () -> Unit = {},
   onCheckUpdates: () -> Unit,
   onClearFeedback: () -> Unit,
   onBack: () -> Unit,
@@ -126,7 +126,6 @@ fun LicenseScreen(
   var subView by remember { mutableStateOf(LicenseSubView.HUB) }
   var selectedPack by remember { mutableStateOf(PackOption.PACK_25) }
   var packCodeInput by remember { mutableStateOf("") }
-  var selectedPlan by remember(initialSelectedPlan) { mutableStateOf(initialSelectedPlan) }
   var selectedDuration by remember { mutableStateOf(LicenseDuration.DAYS_90) }
   var codeInput by remember { mutableStateOf("") }
   var copiedDeviceId by remember { mutableStateOf(false) }
@@ -201,8 +200,8 @@ fun LicenseScreen(
           .fillMaxSize()
           .windowInsetsPadding(WindowInsets.safeDrawing)
           .verticalScroll(rememberScrollState())
-          .padding(horizontal = 16.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
+          .padding(horizontal = 14.dp, vertical = 6.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       TutaKillaCompactHeader()
 
@@ -220,13 +219,13 @@ fun LicenseScreen(
           border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.55f)),
         ) {
           Box(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
           ) {
             Text(
               text = "← VOLVER A PORTADA",
               color = MoonGoldWarm,
-              fontSize = 12.5.sp,
+              fontSize = 12.sp,
               fontWeight = FontWeight.Bold,
             )
           }
@@ -242,10 +241,19 @@ fun LicenseScreen(
         Text(
           text = screenTitle,
           color = MoonGold,
-          fontSize = 17.sp,
+          fontSize = 16.5.sp,
           fontWeight = FontWeight.Black,
           textAlign = TextAlign.Center,
-          modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+          modifier = Modifier.fillMaxWidth(),
+        )
+
+        CompactDeviceCodeCard(
+          deviceCode = licenseStatus.deviceCode,
+          copied = copiedDeviceId,
+          onCopy = {
+            clipboardManager.setText(AnnotatedString(licenseStatus.deviceCode))
+            copiedDeviceId = true
+          },
         )
       }
 
@@ -253,107 +261,67 @@ fun LicenseScreen(
       // Current License Status Card
       Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = DeepNightCard,
         border = BorderStroke(1.5.dp, statusColor.copy(alpha = 0.7f)),
       ) {
         Column(
-          modifier = Modifier.padding(14.dp),
+          modifier = Modifier.padding(12.dp),
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
           Surface(shape = CircleShape, color = statusColor.copy(alpha = 0.18f)) {
             Text(
               text = statusHeadline,
               color = statusColor,
-              fontSize = 13.sp,
+              fontSize = 12.5.sp,
               fontWeight = FontWeight.Black,
               textAlign = TextAlign.Center,
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+              modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp),
             )
           }
-          Spacer(modifier = Modifier.height(8.dp))
+          Spacer(modifier = Modifier.height(6.dp))
           Text(
             text = statusSubtext,
             color = Color(0xFFE8EAF6),
-            fontSize = 12.5.sp,
-            lineHeight = 18.sp,
+            fontSize = 12.sp,
+            lineHeight = 16.5.sp,
             textAlign = TextAlign.Center,
           )
 
-          Spacer(modifier = Modifier.height(10.dp))
+          Spacer(modifier = Modifier.height(8.dp))
 
-          // Device Code Pill
-          Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            color = NightIndigoBg,
-            border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.35f)),
-          ) {
-            Row(
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-              Column {
-                Text(
-                  text = "Tu código de teléfono:",
-                  color = MutedLavender,
-                  fontSize = 11.sp,
-                )
-                Text(
-                  text = licenseStatus.deviceCode,
-                  color = MoonGold,
-                  fontSize = 18.sp,
-                  fontWeight = FontWeight.Black,
-                  letterSpacing = 1.5.sp,
-                  modifier = Modifier.testTag("txt_device_code"),
-                )
-              }
-              OutlinedButton(
-                onClick = {
-                  clipboardManager.setText(AnnotatedString(licenseStatus.deviceCode))
-                  copiedDeviceId = true
-                },
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.6f)),
-                modifier = Modifier.minimumInteractiveComponentSize().testTag("btn_copiar_device_code"),
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.ContentCopy,
-                  contentDescription = null,
-                  tint = MoonGoldWarm,
-                  modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                  text = if (copiedDeviceId) "Copiado" else "Copiar",
-                  color = MoonGoldWarm,
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Bold,
-                )
-              }
-            }
-          }
+          CompactDeviceCodeCard(
+            deviceCode = licenseStatus.deviceCode,
+            copied = copiedDeviceId,
+            onCopy = {
+              clipboardManager.setText(AnnotatedString(licenseStatus.deviceCode))
+              copiedDeviceId = true
+            },
+            containerColor = NightIndigoBg,
+            codeTestTag = "txt_device_code",
+            copyTestTag = "btn_copiar_device_code",
+          )
 
           if (licenseStatus.tier == EffectiveTier.TRIAL_PRO || licenseStatus.tier == EffectiveTier.EXPIRED) {
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             OutlinedButton(
               onClick = { showSurveyDialog = true },
               modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize().testTag("btn_encuesta_3_dias"),
               shape = RoundedCornerShape(12.dp),
               border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.65f)),
+              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
             ) {
               Icon(
                 imageVector = Icons.Rounded.CardGiftcard,
                 contentDescription = null,
                 tint = MoonGold,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(17.dp),
               )
               Spacer(modifier = Modifier.width(6.dp))
               Text(
                 text = "🎁 Califica en 10 seg y gana +3 días gratis",
                 color = MoonGold,
-                fontSize = 12.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
               )
@@ -376,7 +344,6 @@ fun LicenseScreen(
         accentColor = HealingGreenDarkEnd,
         testTag = "bar_adquirir_basico",
         onClick = {
-          selectedPlan = LicensePlan.BASIC
           onClearFeedback()
           subView = LicenseSubView.REQUEST_BASIC
         },
@@ -389,7 +356,6 @@ fun LicenseScreen(
         accentColor = MoonGold,
         testTag = "bar_adquirir_pro",
         onClick = {
-          selectedPlan = LicensePlan.PRO
           onClearFeedback()
           subView = LicenseSubView.REQUEST_PRO
         },
@@ -411,12 +377,12 @@ fun LicenseScreen(
         val totalSent = therapistSummary?.totalSentCount ?: 0
         Surface(
           modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(18.dp),
+          shape = RoundedCornerShape(16.dp),
           color = Color.White,
         ) {
           Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Row(
               modifier = Modifier.fillMaxWidth(),
@@ -426,12 +392,12 @@ fun LicenseScreen(
               Column(modifier = Modifier.weight(1f)) {
                 Text(
                   text = "Paquetes de envíos QR",
-                  fontSize = 15.5.sp,
+                  fontSize = 14.5.sp,
                   fontWeight = FontWeight.Black,
                   color = Color(0xFF111111),
                 )
                 Text(
-                  text = "Enviados: $totalSent · Código: ${licenseStatus.deviceCode}",
+                  text = "Enviados hasta hoy: $totalSent",
                   fontSize = 11.5.sp,
                   color = Color(0xFF4B5563),
                 )
@@ -446,7 +412,7 @@ fun LicenseScreen(
                   color = if (creditsRem > 0) Color(0xFF14532D) else Color(0xFF7F1D1D),
                   fontSize = 12.sp,
                   fontWeight = FontWeight.Black,
-                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
               }
             }
@@ -458,16 +424,16 @@ fun LicenseScreen(
               color = Color(0xFF111111),
             )
             val menuFlash = com.example.ui.components.rememberSelectionFlash("license_menu_flash")
-            FlowRow(
+            Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.spacedBy(6.dp),
-              verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
               PackOption.entries.forEach { opt ->
                 val isSelected = selectedPack == opt
                 Surface(
                   modifier =
                     Modifier
+                      .weight(1f)
                       .minimumInteractiveComponentSize()
                       .clip(CircleShape)
                       .clickable { selectedPack = opt }
@@ -480,20 +446,25 @@ fun LicenseScreen(
                     if (isSelected) BorderStroke((1.5f + 0.8f * menuFlash).dp, androidx.compose.ui.graphics.lerp(MoonGoldWarm, MoonGold, menuFlash))
                     else BorderStroke(1.dp, Color(0xFFD1D5DB)),
                 ) {
-                  Text(
-                    text = "+${opt.treatmentsCount}",
-                    color = if (isSelected) MoonGold else Color(0xFF111111),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Black,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                  )
+                  Box(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Text(
+                      text = "+${opt.treatmentsCount}",
+                      color = if (isSelected) MoonGold else Color(0xFF111111),
+                      fontSize = 12.sp,
+                      fontWeight = FontWeight.Black,
+                      maxLines = 1,
+                    )
+                  }
                 }
               }
             }
             Text(
               text = selectedPack.label,
               color = HealingGreenDarkStart,
-              fontSize = 12.5.sp,
+              fontSize = 12.sp,
               fontWeight = FontWeight.ExtraBold,
             )
 
@@ -510,7 +481,7 @@ fun LicenseScreen(
                   )
                 context.startActivity(Intent(Intent.ACTION_VIEW, waUri))
               },
-              modifier = Modifier.fillMaxWidth().height(50.dp).testTag("btn_pedir_pack_wa"),
+              modifier = Modifier.fillMaxWidth().height(48.dp).testTag("btn_pedir_pack_wa"),
               shape = RoundedCornerShape(12.dp),
               colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
             ) {
@@ -522,6 +493,15 @@ fun LicenseScreen(
               )
             }
 
+            HorizontalDivider(color = Color(0xFFE5E7EB))
+
+            Text(
+              text = "2. Código de recarga recibido:",
+              fontSize = 12.5.sp,
+              fontWeight = FontWeight.Bold,
+              color = Color(0xFF111111),
+            )
+
             OutlinedTextField(
               value = packCodeInput,
               onValueChange = {
@@ -529,8 +509,13 @@ fun LicenseScreen(
                 onClearPackFeedback()
               },
               modifier = Modifier.fillMaxWidth().testTag("input_licencia_codigo_pack"),
-              label = { Text("Código de recarga recibido") },
-              placeholder = { Text("XXXX-XXXX-XXXX-XXXX") },
+              placeholder = {
+                Text(
+                  text = "XXXX-XXXX-XXXX-XXXX",
+                  color = Color(0xFF9CA3AF),
+                  fontWeight = FontWeight.SemiBold,
+                )
+              },
               singleLine = true,
               colors =
                 OutlinedTextFieldDefaults.colors(
@@ -556,10 +541,11 @@ fun LicenseScreen(
                 modifier = Modifier.weight(0.95f).height(48.dp),
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, HealingGreenDarkStart),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
               ) {
-                Icon(Icons.Rounded.ContentPaste, contentDescription = null, tint = HealingGreenDarkStart, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.ContentPaste, contentDescription = null, tint = HealingGreenDarkStart, modifier = Modifier.size(17.dp))
                 Spacer(modifier = Modifier.width(5.dp))
-                Text("Pegar", color = HealingGreenDarkStart, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Pegar", color = HealingGreenDarkStart, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
               }
 
               val canRedeem = packCodeInput.trim().length >= 16
@@ -568,6 +554,7 @@ fun LicenseScreen(
                 enabled = canRedeem,
                 modifier = Modifier.weight(1.25f).height(48.dp).testTag("btn_activar_pack_licencia"),
                 shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 colors =
                   ButtonDefaults.buttonColors(
                     containerColor = DeepNightCard,
@@ -576,7 +563,7 @@ fun LicenseScreen(
                     disabledContentColor = Color(0xFF4B5563),
                   ),
               ) {
-                Text("ACTIVAR PACK", fontWeight = FontWeight.Black, fontSize = 13.sp)
+                Text("ACTIVAR PACK", fontWeight = FontWeight.Black, fontSize = 13.sp, maxLines = 1)
               }
             }
 
@@ -592,23 +579,9 @@ fun LicenseScreen(
                   color = if (ok) Color(0xFF14532D) else Color(0xFF7F1D1D),
                   fontSize = 12.sp,
                   fontWeight = FontWeight.Bold,
-                  modifier = Modifier.padding(10.dp),
+                  modifier = Modifier.padding(9.dp),
                 )
               }
-            }
-
-            OutlinedButton(
-              onClick = onOpenPatientPlanQr,
-              modifier = Modifier.fillMaxWidth().height(48.dp).testTag("btn_licencia_ir_generador_qr"),
-              shape = RoundedCornerShape(12.dp),
-              border = BorderStroke(1.2.dp, DeepNightCard),
-            ) {
-              Text(
-                text = "📲 Abrir Generador de Plan Diario QR",
-                color = DeepNightCard,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-              )
             }
           }
         }
@@ -629,86 +602,67 @@ fun LicenseScreen(
           Text("Retornar", color = MoonGoldWarm, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
       } else {
-      // Plan Request Screen (REQUEST_BASIC or REQUEST_PRO)
-      // Compact device code reference
-      Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = DeepNightCard,
-        border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.35f)),
-      ) {
-        Row(
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-          Column {
-            Text(text = "Tu código de teléfono:", color = MutedLavender, fontSize = 11.sp)
-            Text(
-              text = licenseStatus.deviceCode,
-              color = MoonGold,
-              fontSize = 16.sp,
-              fontWeight = FontWeight.Black,
-              letterSpacing = 1.4.sp,
-            )
-          }
-          OutlinedButton(
-            onClick = {
-              clipboardManager.setText(AnnotatedString(licenseStatus.deviceCode))
-              copiedDeviceId = true
-            },
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.6f)),
-            modifier = Modifier.minimumInteractiveComponentSize(),
-          ) {
-            Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = MoonGoldWarm, modifier = Modifier.size(15.dp))
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(if (copiedDeviceId) "Copiado" else "Copiar", color = MoonGoldWarm, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-          }
+      // Dedicated Plan Request Screen (REQUEST_BASIC shows only Básico; REQUEST_PRO shows only PRO)
+      val activePlan =
+        if (subView == LicenseSubView.REQUEST_BASIC) LicensePlan.BASIC else LicensePlan.PRO
+      val planAccent =
+        if (activePlan == LicensePlan.BASIC) HealingGreenDarkEnd else SuccessEmerald
+      val planDesc =
+        if (activePlan == LicensePlan.BASIC) {
+          "3 terapias (Sueño, Antiestrés, Bienestar) con luz, binaural y música."
+        } else {
+          "Todo incluido: Asistente IA, Frecuencia Personalizada, tu voz de 7 días y mejoras."
         }
-      }
+      val planPriceHint =
+        remoteConfig.formattedPrice(activePlan, LicenseDuration.DAYS_30)?.let { "Desde $it" }
 
-      // Plan Picker + WhatsApp Card
       Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = Color.White,
       ) {
         Column(
-          modifier = Modifier.padding(14.dp),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
+          modifier = Modifier.padding(12.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Text(
-            text = "1. Elige el tiempo para ${selectedPlan.displayName} y pide tu código",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Black,
-            color = Color(0xFF111111),
-          )
-
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          // Chosen plan summary (single plan only, no redundant cross-plan option)
+          Surface(
+            modifier = Modifier.fillMaxWidth().testTag(if (activePlan == LicensePlan.BASIC) "plan_opt_basico" else "plan_opt_pro"),
+            shape = RoundedCornerShape(12.dp),
+            color = planAccent.copy(alpha = 0.11f),
+            border = BorderStroke(1.5.dp, planAccent),
           ) {
-            PlanOptionBox(
-              modifier = Modifier.weight(1f),
-              title = "Plan Básico",
-              priceHint = remoteConfig.formattedPrice(LicensePlan.BASIC, LicenseDuration.DAYS_30)?.let { "Desde $it" },
-              desc = "3 terapias + luz + binaural + música. No incluye: Asistente IA, Frecuencia Personalizada ni voz.",
-              selected = selectedPlan == LicensePlan.BASIC,
-              accentColor = HealingGreenDarkEnd,
-              testTag = "plan_opt_basico",
-              onClick = { selectedPlan = LicensePlan.BASIC },
-            )
-            PlanOptionBox(
-              modifier = Modifier.weight(1f),
-              title = "👑 Plan PRO",
-              priceHint = remoteConfig.formattedPrice(LicensePlan.PRO, LicenseDuration.DAYS_30)?.let { "Desde $it" },
-              desc = "Todo incluido: Asistente IA, Frecuencia Personalizada, tu voz de 7 días y mejoras.",
-              selected = selectedPlan == LicensePlan.PRO,
-              accentColor = SuccessEmerald,
-              testTag = "plan_opt_pro",
-              onClick = { selectedPlan = LicensePlan.PRO },
-            )
+            Column(
+              modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+              verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(
+                  text = if (activePlan == LicensePlan.BASIC) "Plan Básico" else "👑 Plan PRO",
+                  fontSize = 13.5.sp,
+                  fontWeight = FontWeight.Black,
+                  color = planAccent,
+                )
+                if (!planPriceHint.isNullOrBlank()) {
+                  Text(
+                    text = planPriceHint,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = planAccent,
+                  )
+                }
+              }
+              Text(
+                text = planDesc,
+                fontSize = 11.5.sp,
+                lineHeight = 15.sp,
+                color = Color(0xFF374151),
+              )
+            }
           }
 
           if (remoteConfig.plansPromoMessage.isNotBlank()) {
@@ -721,54 +675,71 @@ fun LicenseScreen(
               Text(
                 text = remoteConfig.plansPromoMessage,
                 color = Color(0xFF78350F),
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
               )
             }
           }
 
-          FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            val licenseFlash = com.example.ui.components.rememberSelectionFlash("license_dur_flash")
-            durationOptions.forEach { dur ->
-              val isSelected = selectedDuration == dur
-              val priceLabel = remoteConfig.formattedPrice(selectedPlan, dur)
-              Surface(
-                modifier =
-                  Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(CircleShape)
-                    .clickable { selectedDuration = dur },
-                shape = CircleShape,
-                color =
-                  if (isSelected) androidx.compose.ui.graphics.lerp(DeepNightCard, Color(0xFF1F2A56), licenseFlash)
-                  else Color(0xFFF3F4F6),
-                border =
-                  if (isSelected) BorderStroke((1.5f + 0.8f * licenseFlash).dp, androidx.compose.ui.graphics.lerp(MoonGoldWarm, MoonGold, licenseFlash))
-                  else BorderStroke(1.dp, Color(0xFFD1D5DB)),
+          Text(
+            text = "1. Elige el tiempo y pide tu código:",
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF111111),
+          )
+
+          val licenseFlash = com.example.ui.components.rememberSelectionFlash("license_dur_flash")
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            durationOptions.chunked(2).forEach { rowDurations ->
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
               ) {
-                Text(
-                  text = if (priceLabel != null) "${dur.label} · $priceLabel" else dur.label,
-                  fontSize = 11.5.sp,
-                  fontWeight = FontWeight.Bold,
-                  color = if (isSelected) MoonGold else Color(0xFF374151),
-                  modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                )
+                rowDurations.forEach { dur ->
+                  val isSelected = selectedDuration == dur
+                  val priceLabel = remoteConfig.formattedPrice(activePlan, dur)
+                  Surface(
+                    modifier =
+                      Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .clip(CircleShape)
+                        .clickable { selectedDuration = dur },
+                    shape = CircleShape,
+                    color =
+                      if (isSelected) androidx.compose.ui.graphics.lerp(DeepNightCard, Color(0xFF1F2A56), licenseFlash)
+                      else Color(0xFFF3F4F6),
+                    border =
+                      if (isSelected) BorderStroke((1.5f + 0.8f * licenseFlash).dp, androidx.compose.ui.graphics.lerp(MoonGoldWarm, MoonGold, licenseFlash))
+                      else BorderStroke(1.dp, Color(0xFFD1D5DB)),
+                  ) {
+                    Box(
+                      modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                      contentAlignment = Alignment.Center,
+                    ) {
+                      Text(
+                        text = if (priceLabel != null) "${dur.label} · $priceLabel" else dur.label,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isSelected) MoonGold else Color(0xFF374151),
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                      )
+                    }
+                  }
+                }
               }
             }
           }
 
-          val selectedPrice = remoteConfig.formattedPrice(selectedPlan, selectedDuration)
+          val selectedPrice = remoteConfig.formattedPrice(activePlan, selectedDuration)
           if (selectedPrice != null) {
             Text(
-              text = "Valor seleccionado: ${selectedPlan.displayName} · ${selectedDuration.label} — $selectedPrice",
+              text = "Valor seleccionado: ${activePlan.displayName} · ${selectedDuration.label} — $selectedPrice",
               color = HealingGreenDarkStart,
-              fontSize = 12.5.sp,
+              fontSize = 12.sp,
               fontWeight = FontWeight.ExtraBold,
               textAlign = TextAlign.Center,
               modifier = Modifier.fillMaxWidth(),
@@ -782,7 +753,7 @@ fun LicenseScreen(
               val msg =
                 "Hola, quiero activar TUTA KILLA CHAKRAS.\n" +
                   "• Código de teléfono: ${licenseStatus.deviceCode}\n" +
-                  "• Plan elegido: ${selectedPlan.displayName}\n" +
+                  "• Plan elegido: ${activePlan.displayName}\n" +
                   "• Tiempo: ${selectedDuration.label}" +
                   priceLine +
                   "\nPor favor envíame los datos para transferencia."
@@ -792,34 +763,24 @@ fun LicenseScreen(
                 )
               context.startActivity(Intent(Intent.ACTION_VIEW, waUri))
             },
-            modifier = Modifier.fillMaxWidth().height(50.dp).testTag("btn_pedir_whatsapp"),
+            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("btn_pedir_whatsapp"),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
           ) {
             Text(
               text = "📲 Pedir código por WhatsApp",
               color = Color.White,
-              fontSize = 14.5.sp,
+              fontSize = 14.sp,
               fontWeight = FontWeight.Black,
             )
           }
-        }
-      }
 
-      // Activation Code Input Card
-      Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White,
-      ) {
-        Column(
-          modifier = Modifier.padding(14.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+          HorizontalDivider(color = Color(0xFFE5E7EB))
+
           Text(
-            text = "2. Ingresa tu código de activación",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Black,
+            text = "2. Código de activación recibido:",
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold,
             color = Color(0xFF111111),
           )
 
@@ -830,8 +791,13 @@ fun LicenseScreen(
               onClearFeedback()
             },
             modifier = Modifier.fillMaxWidth().testTag("input_codigo_activacion"),
-            label = { Text("Código recibido por WhatsApp") },
-            placeholder = { Text("XXXX-XXXX-XXXX-XXXX") },
+            placeholder = {
+              Text(
+                text = "XXXX-XXXX-XXXX-XXXX",
+                color = Color(0xFF9CA3AF),
+                fontWeight = FontWeight.SemiBold,
+              )
+            },
             singleLine = true,
             colors =
               OutlinedTextFieldDefaults.colors(
@@ -863,7 +829,7 @@ fun LicenseScreen(
                 imageVector = Icons.Rounded.ContentPaste,
                 contentDescription = null,
                 tint = HealingGreenDarkStart,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(17.dp),
               )
               Spacer(modifier = Modifier.width(5.dp))
               Text(
@@ -882,6 +848,7 @@ fun LicenseScreen(
               enabled = canActivate,
               modifier = Modifier.weight(1.25f).height(48.dp).testTag("btn_activar_codigo"),
               shape = RoundedCornerShape(12.dp),
+              contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
               colors =
                 ButtonDefaults.buttonColors(
                   containerColor = DeepNightCard,
@@ -894,12 +861,12 @@ fun LicenseScreen(
                 imageVector = Icons.Rounded.LockOpen,
                 contentDescription = null,
                 tint = if (canActivate) MoonGold else Color(0xFF6B7280),
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(17.dp),
               )
               Spacer(modifier = Modifier.width(6.dp))
               Text(
                 text = "ACTIVAR",
-                fontSize = 14.sp,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 1,
                 softWrap = false,
@@ -921,9 +888,9 @@ fun LicenseScreen(
               Text(
                 text = msg,
                 color = if (success) Color(0xFF14532D) else Color(0xFF7F1D1D),
-                fontSize = 12.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(10.dp),
+                modifier = Modifier.padding(9.dp),
               )
             }
           }
@@ -956,8 +923,8 @@ fun LicenseScreen(
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
       ) {
         Column(
-          modifier = Modifier.padding(14.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.padding(12.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1238,52 +1205,64 @@ fun LicenseScreen(
 }
 
 @Composable
-private fun PlanOptionBox(
-  modifier: Modifier = Modifier,
-  title: String,
-  priceHint: String? = null,
-  desc: String,
-  selected: Boolean,
-  accentColor: Color,
-  testTag: String,
-  onClick: () -> Unit,
+private fun CompactDeviceCodeCard(
+  deviceCode: String,
+  copied: Boolean,
+  onCopy: () -> Unit,
+  containerColor: Color = DeepNightCard,
+  codeTestTag: String? = null,
+  copyTestTag: String? = null,
 ) {
   Surface(
-    modifier =
-      modifier
-        .minimumInteractiveComponentSize()
-        .clip(RoundedCornerShape(12.dp))
-        .clickable(onClick = onClick)
-        .testTag(testTag),
+    modifier = Modifier.fillMaxWidth(),
     shape = RoundedCornerShape(12.dp),
-    color = if (selected) accentColor.copy(alpha = 0.12f) else Color(0xFFF9FAFB),
-    border =
-      if (selected) BorderStroke(2.dp, accentColor)
-      else BorderStroke(1.dp, Color(0xFFE5E7EB)),
+    color = containerColor,
+    border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.45f)),
   ) {
-    Column(modifier = Modifier.padding(10.dp)) {
-      Text(
-        text = title,
-        fontSize = 13.5.sp,
-        fontWeight = FontWeight.Black,
-        color = if (selected) accentColor else Color(0xFF111111),
-      )
-      if (!priceHint.isNullOrBlank()) {
-        Spacer(modifier = Modifier.height(2.dp))
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Column {
         Text(
-          text = priceHint,
-          fontSize = 11.5.sp,
-          fontWeight = FontWeight.ExtraBold,
-          color = accentColor,
+          text = "Tu código de teléfono:",
+          color = MutedLavender,
+          fontSize = 10.5.sp,
+        )
+        Text(
+          text = deviceCode,
+          color = MoonGold,
+          fontSize = 16.5.sp,
+          fontWeight = FontWeight.Black,
+          letterSpacing = 1.4.sp,
+          modifier = if (codeTestTag != null) Modifier.testTag(codeTestTag) else Modifier,
         )
       }
-      Spacer(modifier = Modifier.height(3.dp))
-      Text(
-        text = desc,
-        fontSize = 11.sp,
-        lineHeight = 14.5.sp,
-        color = Color(0xFF4B5563),
-      )
+      OutlinedButton(
+        onClick = onCopy,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.6f)),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+        modifier =
+          Modifier
+            .minimumInteractiveComponentSize()
+            .then(if (copyTestTag != null) Modifier.testTag(copyTestTag) else Modifier),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.ContentCopy,
+          contentDescription = null,
+          tint = MoonGoldWarm,
+          modifier = Modifier.size(15.dp),
+        )
+        Spacer(modifier = Modifier.width(5.dp))
+        Text(
+          text = if (copied) "Copiado" else "Copiar",
+          color = MoonGoldWarm,
+          fontSize = 12.sp,
+          fontWeight = FontWeight.Bold,
+        )
+      }
     }
   }
 }
@@ -1302,44 +1281,44 @@ private fun AcquireOptionBar(
       Modifier
         .fillMaxWidth()
         .minimumInteractiveComponentSize()
-        .clip(RoundedCornerShape(16.dp))
+        .clip(RoundedCornerShape(14.dp))
         .clickable(onClick = onClick)
         .testTag(testTag),
-    shape = RoundedCornerShape(16.dp),
+    shape = RoundedCornerShape(14.dp),
     color = DeepNightCard,
     border = BorderStroke(1.3.dp, accentColor.copy(alpha = 0.72f)),
     shadowElevation = 3.dp,
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
       Surface(
         shape = CircleShape,
         color = accentColor.copy(alpha = 0.16f),
       ) {
-        Box(modifier = Modifier.padding(9.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.padding(8.dp), contentAlignment = Alignment.Center) {
           Icon(
             imageVector = icon,
             contentDescription = null,
             tint = accentColor,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(19.dp),
           )
         }
       }
-      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(
           text = title,
           color = Color.White,
-          fontSize = 14.5.sp,
+          fontSize = 14.sp,
           fontWeight = FontWeight.Black,
         )
         Text(
           text = subtitle,
           color = CreamText.copy(alpha = 0.85f),
           fontSize = 11.5.sp,
-          lineHeight = 15.sp,
+          lineHeight = 14.5.sp,
         )
       }
       Icon(

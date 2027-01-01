@@ -943,10 +943,11 @@ fun ProtocolSessionScreen(
           )
         }
 
-        if (!state.activePhaseStep?.breathGuide.isNullOrBlank()) {
+        val activeBreathGuide = state.activePhaseStep?.breathGuide
+        if (!activeBreathGuide.isNullOrBlank()) {
           Spacer(modifier = Modifier.height(8.dp))
           Text(
-            text = "🌬️ ${state.activePhaseStep?.breathGuide.orEmpty()}",
+            text = "🌬️ $activeBreathGuide",
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             color = textColor.copy(alpha = 0.85f),

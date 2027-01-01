@@ -558,11 +558,6 @@ fun TutaKillaApp(
         onActivateCode = { viewModel.activateLicenseCode(it) },
         onRedeemPackCode = { viewModel.redeemPackCode(it) },
         onClearPackFeedback = { viewModel.clearPackFeedback() },
-        onOpenPatientPlanQr = {
-          viewModel.clearLastIssueResult()
-          patientPlanDraft = PatientPlanDraft(isLockedTreatment = false)
-          navController.navigate(TutaKillaRoutes.PATIENT_PLAN_QR)
-        },
         onCheckUpdates = { viewModel.checkForUpdates() },
         onClearFeedback = { viewModel.clearActivationFeedback() },
         onBack = {
